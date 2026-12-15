@@ -2900,7 +2900,7 @@ const DIAPER_SKUS = [];
 Object.keys(DIAPER_SIZES).forEach(cat => DIAPER_SIZES[cat].forEach(sz => DIAPER_SKUS.push({ id: cat + '_' + sz, cat, size: sz, label: DIAPER_CATS[cat] + ' ไซส์ ' + sz })));
 const DISP_ROLES = { cg: 'ผู้ดูแล (CG)', cm: 'Care Manager (CM)', staff: 'เจ้าหน้าที่ รพ.สต.' };
 const RECIP_TYPES = { child: 'เด็ก', elderly: 'ผู้สูงอายุ' };
-let diaperTab = 'stock', diaperHF = { q: '' };
+let diaperTab = 'stock', diaperHF = { q: '', from: '', to: '' };
 function diaperStock() {
   const out = {}; DIAPER_SKUS.forEach(s => out[s.id] = { sku: s, recv: 0, issued: 0, avail: 0 });
   list(S.diaperBatches).forEach(b => { const o = out[b.skuId]; if (!o) return; o.recv += +b.qty || 0; });
@@ -2918,10 +2918,29 @@ function pDiaper() {
     }).join('')}</tbody></table></div>`).join('');
     return tabs + `<div class="mu sm" style="margin-bottom:12px">การเบิกจ่ายและตัดสต็อกเป็นแบบ Real-time โดยยึดหลักบริหารคลังแบบ FIFO (เบิกจ่ายจากล็อตที่รับเข้าก่อนเป็นลำดับแรก)</div>` + (low.length ? `<div class="infobox">⚠️ แจ้งเตือนสินค้าใกล้จุดสั่งซื้อ: ${low.map(o => esc(o.sku.label) + ' (คงเหลือ ' + o.avail + ')').join(', ')}</div><div class="mt2"></div>` : '') + groups;
   }
-  const q = (diaperHF.q || '').trim().toLowerCase();
-  const tx = list(S.diaperTxns).filter(t => !q || (t.dispenserName || '').toLowerCase().includes(q) || (t.recipientName || '').toLowerCase().includes(q)).sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : (b.createdAt || 0) - (a.createdAt || 0));
-  return tabs + `<div class="toolbar"><input placeholder="ค้นหาชื่อผู้เบิก หรือ ชื่อผู้รับ" value="${esc(diaperHF.q)}" oninput="diaperHF.q=this.value;renderPage()"></div>
+  const tx = diaperRows();
+  return tabs + `<div class="toolbar"><input placeholder="ค้นหาชื่อผู้เบิก หรือ ชื่อผู้รับ" value="${esc(diaperHF.q)}" oninput="diaperHF.q=this.value;renderPage()">
+    <label class="row" style="gap:6px">ตั้งแต่ <input type="date" value="${diaperHF.from}" onchange="diaperHF.from=this.value;renderPage()"></label>
+    <label class="row" style="gap:6px">ถึง <input type="date" value="${diaperHF.to}" onchange="diaperHF.to=this.value;renderPage()"></label>
+    <button class="btn" onclick="diaperPrint()">🖨 พิมพ์รายงานการเบิกจ่าย</button></div>
     ${tx.length ? `<div class="tw"><table><thead><tr><th>วันที่</th><th>รายการ</th><th class="n">จำนวน</th><th>ผู้เบิก</th><th>ผู้รับ</th><th></th></tr></thead><tbody>${tx.map(t => { const sku = DIAPER_SKUS.find(s => s.id === t.skuId); return `<tr><td>${thDate(t.date)}</td><td>${esc(sku ? sku.label : '(ถูกลบ)')}</td><td class="n">${t.qty}</td><td>${esc(t.dispenserName)}<div class="mu sm">${esc(DISP_ROLES[t.dispenserRole] || t.dispenserRole || '')}</div></td><td>${esc(t.recipientName)}<div class="mu sm">${esc(RECIP_TYPES[t.recipientType] || t.recipientType || '')}${t.recipientRef ? ' · ' + esc(t.recipientRef) : ''}</div></td><td class="n">${isAdmin() ? `<button class="btn btn-d btn-s" onclick="diaperTxnDel('${t.id}')">ลบ</button>` : ''}</td></tr>`; }).join('')}</tbody></table></div>` : '<div class="card empty">ไม่พบรายการ</div>'}`;
+}
+function diaperRows() {
+  const q = (diaperHF.q || '').trim().toLowerCase(), { from, to } = diaperHF;
+  return list(S.diaperTxns).filter(t => (!q || (t.dispenserName || '').toLowerCase().includes(q) || (t.recipientName || '').toLowerCase().includes(q)) && (!from || (t.date || '') >= from) && (!to || (t.date || '') <= to))
+    .sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : (b.createdAt || 0) - (a.createdAt || 0));
+}
+function diaperPrint() {
+  const tx = diaperRows().reverse(); if (!tx.length) return toast('ไม่มีรายการในช่วงที่เลือก', 'err');
+  const label = id => { const s = DIAPER_SKUS.find(x => x.id === id); return s ? s.label : '(ถูกลบ)'; };
+  const sum = DIAPER_SKUS.map(s => [s.label, tx.filter(t => t.skuId === s.id).reduce((n, t) => n + (+t.qty || 0), 0)]).filter(x => x[1]);
+  const total = tx.reduce((n, t) => n + (+t.qty || 0), 0);
+  const { from, to, q } = diaperHF;
+  const range = from || to ? (from ? 'ตั้งแต่ ' + thDate(from) : '') + (to ? ' ถึง ' + thDate(to) : '') : 'ทุกช่วงเวลา';
+  ltcPreview('รายงานการเบิกจ่ายผ้าอ้อมและแผ่นรองซับ', `<div class="dh"><div class="dt">${esc(ORG.name)} ${esc(ORG.area)}</div><div class="dt2">รายงานการเบิกจ่ายผ้าอ้อมและแผ่นรองซับ</div><div class="dt3">${range}${q.trim() ? ' · คำค้น: ' + esc(q.trim()) : ''} · พิมพ์วันที่ ${thDate(today())}</div></div>
+    <table class="dtb"><thead><tr><th>ลำดับ</th><th>วันที่</th><th>รายการ</th><th>จำนวน (ชิ้น)</th><th>ผู้เบิก</th><th>ผู้รับ</th><th>หมายเหตุ</th></tr></thead><tbody>${tx.map((t, i) => `<tr><td class="c">${i + 1}</td><td>${thDate(t.date)}</td><td>${esc(label(t.skuId))}</td><td class="c">${+t.qty || 0}</td><td>${esc(t.dispenserName || '')}</td><td>${esc(t.recipientName || '')}</td><td>${esc(t.note || '')}</td></tr>`).join('')}</tbody></table>
+    <b>สรุปตามรายการ</b><table class="dtb"><thead><tr><th>รายการ</th><th>จำนวน (ชิ้น)</th></tr></thead><tbody>${sum.map(([n, v]) => `<tr><td>${esc(n)}</td><td class="c">${v}</td></tr>`).join('')}<tr><td><b>รวมทั้งหมด (${tx.length} ครั้ง)</b></td><td class="c"><b>${total}</b></td></tr></tbody></table>
+    <div class="sgs g2">${lsig('ผู้รายงาน', '')}${lsig('ผู้ตรวจสอบ', '')}</div>`);
 }
 function diaperInForm(skuId) {
   if (!isAdmin()) return; const sku = DIAPER_SKUS.find(s => s.id === skuId);
