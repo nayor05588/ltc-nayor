@@ -108,6 +108,13 @@ a{color:var(--p)}
 #ltcPaper .sg{text-align:center;line-height:1.85;font-size:13px}
 #ltcPaper .sg .ln{margin-top:6px;white-space:nowrap;overflow:hidden}
 #ltcPaper .sg .st{font-size:12.5px}
+#ltcPaper .row2{display:flex;justify-content:space-between;gap:12px;margin:6px 0}
+#ltcPaper .dtb tr{page-break-inside:avoid}
+#ltcPaper .apv-t{margin-top:10px}
+#ltcPaper .apv{display:grid;grid-template-columns:1fr 1fr;border:1px solid #000;page-break-inside:avoid;font-size:12.5px;line-height:1.6}
+#ltcPaper .apv>div{padding:6px 8px}#ltcPaper .apv>div+div{border-left:1px solid #000}
+#ltcPaper .apv-r{border:1px solid #000;border-top:0;padding:6px 8px;font-size:12.5px;page-break-inside:avoid}
+#ltcPaper .sgs.g2 .sg .ln{margin-top:10px}
 #ltcPaper .ret{margin-top:14px;padding-top:8px;border-top:1px solid #000;font-size:12.5px;page-break-inside:avoid}
 @media(max-width:820px){.ltc-sheet{justify-content:flex-start}}
 @media print{
@@ -2875,31 +2882,80 @@ const lsig = (title, name, sub) => `<div class="sg"><div class="ln">ลงชื
 function ltcHead(title, r, noLabel) {
   return `<div class="dh"><div class="dno">${noLabel} ${lf(r.docNo, 80)}<br>วันที่ ${lf(thDate(r.date), 80)}</div><div class="dt">${esc(ORG.name)} ${esc(ORG.area)}</div><div class="dt2">${title}</div><div class="dt3">งานดูแลระยะยาวด้านสาธารณสุข (Long Term Care : LTC)</div></div>`;
 }
+/* ---------- แบบฟอร์มตามไฟล์ PDF: ใบเบิกวัสดุอุปกรณ์ / สัญญายืมและใบยืมครุภัณฑ์ ---------- */
+const LTC_MAT_STD = LTC_MAT_ITEMS.map((n, i) => [n, i + 2, ['หลัง/ชุด', 'หลัง/ชุด', 'เครื่อง', 'เครื่อง', 'เครื่อง', 'อัน', 'อัน', 'ตัว'][i] || '']);
+const LTC_EQ_STD = LTC_EQ_ITEMS.map((n, i) => [n, i + 10, ['หลัง', 'หลัง', 'หลัง', 'เครื่อง', 'เครื่อง', 'คัน', 'คัน'][i] || '']);
+const cb = on => `( ${on ? '✓' : '&nbsp;&nbsp;'} )`;
+const lfDate = iso => { const p = iso ? iso.split('-') : null; return p ? `วันที่ ${lf(String(+p[2]), 36)} เดือน ${lf(MONTHS_F[+p[1] - 1], 110)} พ.ศ. ${lf(String(+p[0] + 543), 60)}` : `วันที่ ${lf('', 36)} เดือน ${lf('', 110)} พ.ศ. ${lf('', 60)}`; };
+const orgFull = () => 'ตำบล' + ORG.tambon + ' ' + ORG.area.replace('อ.', 'อำเภอ').replace('จ.', 'จังหวัด');
+function ltcFormHead(part) {
+  return `<div class="dh"><div class="dt" style="font-size:14px">แบบฟอร์มงานบริการดูแลระยะยาวด้านสาธารณสุขสำหรับผู้สูงอายุที่มีภาวะพึ่งพิง (LTC)</div><div class="dt">โรงพยาบาลส่งเสริมสุขภาพตำบลบ้านนายอ</div><div class="dt3">สังกัดองค์การบริหารส่วนจังหวัดสกลนคร</div><div class="dt2" style="font-size:16px;margin-top:6px">${part}</div></div>`;
+}
+const ltcExtra = (items, STD) => items.filter(x => !STD.some(s => s[0] === x.item));
+function ltcElderOf(r) { return (r.elderId && S.elders[r.elderId]) || null; }
 function ltcDocMat(r, items = [r]) {
-  return ltcHead('ใบเบิกวัสดุอุปกรณ์ทางการแพทย์ LTC', r, 'เลขที่') + `
-  <p class="ind">ข้าพเจ้า ${lf(r.bName, 160)} สถานะ ${lf(r.bRole, 50)} โทรศัพท์ ${lf(r.bPhone, 100)} ขอเบิกวัสดุอุปกรณ์ทางการแพทย์ตามรายการข้างล่างนี้ เพื่อใช้ในการดูแลผู้มีภาวะพึ่งพิง ชื่อ ${lf(r.pName, 160)} ที่อยู่ ${lf(r.pAddr, 200)} Care Plan ${lf(r.carePlan, 100)}</p>
-  <table class="dtb"><thead><tr><th style="width:36px">ลำดับ</th><th>รายการวัสดุอุปกรณ์</th><th style="width:130px">รหัส / Serial No.</th><th style="width:50px">จำนวน</th><th style="width:150px">สภาพอุปกรณ์ก่อนส่งมอบ</th><th style="width:110px">หมายเหตุ</th></tr></thead>
-  <tbody>${items.map((x, i) => `<tr><td class="c">${i + 1}</td><td>${esc(x.item)}</td><td>${esc(x.code || '')}</td><td class="c">${+x.qty || 1}</td><td>${esc(x.cond || '')}</td><td>${esc(x.note || '')}</td></tr>`).join('')}<tr><td class="c">&nbsp;</td><td></td><td></td><td></td><td></td><td></td></tr></tbody></table>
-  <p class="ind">กำหนดส่งคืน ${lf(r.due ? thDate(r.due) : '', 110)} (ถ้ามี)</p>
-  <div class="cl"><b>ข้อตกลงการดูแลรักษาและการส่งคืน</b><ol>
-    <li>ผู้เบิกยืมรับรองว่าจะใช้วัสดุอุปกรณ์เพื่อการดูแลผู้มีภาวะพึ่งพิงตามที่ระบุเท่านั้น และจะไม่นำไปให้ผู้อื่นยืมต่อหรือใช้เพื่อประโยชน์อื่น</li>
-    <li>ผู้เบิกยืมจะดูแลรักษาอุปกรณ์ให้อยู่ในสภาพใช้งานได้ดี หากชำรุดเสียหายหรือสูญหายจะแจ้งเจ้าหน้าที่ทันที</li>
-    <li>เมื่อสิ้นสุดการดูแล ผู้ป่วยพ้นภาวะพึ่งพิง หรือเมื่อเจ้าหน้าที่ร้องขอ ผู้เบิกยืมจะส่งคืนอุปกรณ์ในสภาพเรียบร้อยภายใน 7 วัน</li></ol></div>
-  <div class="sgs g3">${lsig('ผู้รับวัสดุ/อุปกรณ์<br>(ผู้มีภาวะพึ่งพิง)', r.pName)}${lsig('ผู้เบิกวัสดุ/อุปกรณ์<br>(ญาติ, CG, CM)', r.cg || r.witness)}${lsig('ผู้อนุมัติให้เบิกวัสดุ/อุปกรณ์<br>(ผอ.รพ.สต.บ้านนายอ)', r.cm || r.issuer)}</div>
-  <div class="ret"><b>บันทึกการรับคืน</b> วันที่รับคืน ${lf(r.retDate ? thDate(r.retDate) : '', 100)} สภาพเมื่อรับคืน ${lf(r.retCond, 120)} ผู้รับคืน ${lf('', 110)}</div>`;
+  const e = ltcElderOf(r), g = e ? depNo(e) : 0, adl = e ? derived().adlOf(e) : null;
+  const addr = e ? `บ้านเลขที่ ${lf(e.house, 50)} หมู่ที่ ${lf(e.moo, 40)} บ้าน${lf(e.addr, 120)} ${esc(orgFull())}` : `${lf(r.pAddr, 300)}`;
+  const rows = LTC_MAT_STD.map(([n, cat, unit], i) => {
+    const h = items.filter(x => x.item === n), q = h.reduce((t, x) => t + (+x.qty || 1), 0);
+    return `<tr><td class="c">${i + 1}</td><td class="c">วัสดุ0000<br>หมวด ${cat}</td><td>${esc(n)}</td><td class="c">${h.length ? q : ''}</td><td class="c">${esc(unit)}</td><td>${esc(h.map(x => x.code).filter(Boolean).join(', '))}</td><td>${esc(h.map(x => x.note).filter(Boolean).join(', '))}</td></tr>`;
+  }).join('');
+  const ex = ltcExtra(items, LTC_MAT_STD), n0 = LTC_MAT_STD.length;
+  const exRows = ex.length ? ex.map((x, i) => `<tr><td class="c">${n0 + 1 + i}</td><td></td><td>อื่นๆ ${esc(x.item)}</td><td class="c">${+x.qty || 1}</td><td></td><td>${esc(x.code || '')}</td><td>${esc(x.note || '')}</td></tr>`).join('')
+    : `<tr><td class="c">${n0 + 1}</td><td></td><td>อื่นๆ ${'.'.repeat(40)}</td><td></td><td></td><td></td><td></td></tr>`;
+  return ltcFormHead('ส่วนที่ 1: แบบฟอร์มใบเบิกวัสดุอุปกรณ์ทางการแพทย์ (วัสดุคงทน/ไม่สิ้นเปลือง) รายบุคคล LTC') + `
+  <div class="row2"><div><b>เลขที่ใบเบิก:</b> ${r.docNo ? lf(r.docNo, 80) : 'LTC-MAT-' + '.'.repeat(9) + '/' + '.'.repeat(10)}</div><div>${lfDate(r.date)}</div></div>
+  <p style="margin:4px 0"><b>เรื่อง:</b> ขออนุมัติเบิกวัสดุอุปกรณ์ทางการแพทย์ตามแผนการดูแลรายบุคคล (Care Plan)</p>
+  <p style="margin:2px 0"><b>เรียน:</b> ผู้อำนวยการโรงพยาบาลส่งเสริมสุขภาพตำบลบ้านนายอ</p>
+  <p class="ind">ข้าพเจ้า ${lf(r.bName, 200)} ตำแหน่ง ${lf(r.bRole, 130)}<br>${cb(r.bRole === 'CM')} ผู้จัดการการดูแลผู้สูงอายุ (Care Manager) &nbsp; ${cb(r.bRole === 'CG')} ผู้ช่วยเหลือดูแลผู้สูงอายุ (Caregiver - CG) รหัสประจำตัว: ${lf('', 130)}</p>
+  <p class="ind" style="margin-top:0">มีความประสงค์ขอเบิกวัสดุอุปกรณ์ทางการแพทย์ (ประเภทวัสดุคงทน ไม่ใช่วัสดุสิ้นเปลือง) เพื่อนำไปมอบให้แก่ผู้มีภาวะพึ่งพิงใช้งานตามแผนการดูแลรายบุคคล</p>
+  <p style="margin:3px 0">ชื่อผู้ป่วย/ผู้รับบริการ: ${lf(r.pName, 220)} เลขประจำตัวประชาชน: ${lf(e && e.cid ? cidFmt(e.cid) : '', 150)}</p>
+  <p style="margin:3px 0">กลุ่มภาวะพึ่งพิง: ${cb(g === 1)} กลุ่ม 1 ${cb(g === 2)} กลุ่ม 2 ${cb(g === 3)} กลุ่ม 3 ${cb(g === 4)} กลุ่ม 4 (คะแนน ADL = ${lf(adl !== null && adl !== undefined ? String(adl) : '', 50)} คะแนน)</p>
+  <p style="margin:3px 0">ที่อยู่: ${addr}</p>
+  <p style="margin:3px 0">เบอร์โทรศัพท์ติดต่อ: ${lf(e && e.phone ? e.phone : r.bPhone, 150)}</p>
+  <p style="margin:8px 0 0"><b>ตารางรายการขอเบิกวัสดุอุปกรณ์ (รายบุคคล)</b></p>
+  <table class="dtb"><thead><tr><th style="width:34px">ลำดับ</th><th style="width:78px">รหัสพัสดุ / หมวด</th><th>รายการวัสดุอุปกรณ์ทางการแพทย์</th><th style="width:52px">จำนวนขอเบิก</th><th style="width:56px">หน่วยนับ</th><th style="width:120px">หมายเลขประจำตัวอุปกรณ์ / Serial No. (ถ้ามี)</th><th style="width:90px">หมายเหตุ</th></tr></thead><tbody>${rows}${exRows}</tbody></table>
+  <p class="ind">ข้าพเจ้าขอรับรองว่าการเบิกใช้วัสดุอุปกรณ์ดังกล่าวเป็นไปตามความจำเป็นจริงตามแผน Care Plan รายบุคคล เพื่อฟื้นฟูและสนับสนุนการดูแลผู้มีภาวะพึ่งพิง</p>
+  <div class="sgs" style="grid-template-columns:1fr 1fr;margin-top:10px"><div></div>${lsig('ผู้ขอเบิก (Care Manager / Caregiver)', r.cg || r.bName)}</div>
+  <div class="apv-t"><b>ความเห็นและการอนุมัติดำเนินการ</b></div>
+  <div class="apv"><div><b>เจ้าหน้าที่งานพัสดุ รพ.สต.บ้านนายอ</b><br>ตรวจสอบรายการในคลังวัสดุอุปกรณ์ LTC แล้ว<br>${cb(false)} มีพัสดุครบตามขอ และได้ตัดยอดในระบบแล้ว<br>${cb(false)} มีจ่ายบางส่วน จำนวน ${'.'.repeat(12)} รายการ${lsig('ผู้จ่ายพัสดุ', '', 'วันที่ ' + '.'.repeat(7) + '/' + '.'.repeat(7) + '/' + '.'.repeat(7))}</div>
+  <div><b>คำสั่งการอนุมัติ (ผอ.รพ.สต.บ้านนายอ)</b><br>${cb(false)} อนุมัติให้เบิกจ่ายได้<br>${cb(false)} ไม่อนุมัติ เนื่องจาก ${'.'.repeat(24)}${lsig('ผู้อำนวยการ รพ.สต.บ้านนายอ', r.cm || r.issuer, 'วันที่ ' + '.'.repeat(7) + '/' + '.'.repeat(7) + '/' + '.'.repeat(7))}</div></div>
+  <div class="apv-r"><b>หลักฐานการรับมอบวัสดุอุปกรณ์:</b> ข้าพเจ้าได้รับมอบวัสดุอุปกรณ์ทางการแพทย์ตามรายการข้างต้นในสภาพสมบูรณ์ เรียบร้อยแล้ว
+  <div class="sgs" style="grid-template-columns:1fr 1fr;margin-top:6px"><div></div>${lsig('ผู้รับมอบ (ผู้ป่วย / ญาติผู้ดูแล / CM / CG)', r.pName, 'วันที่ ' + '.'.repeat(8) + '/' + '.'.repeat(8) + '/' + '.'.repeat(8))}</div></div>`;
 }
 function ltcDocEq(r, items = [r]) {
-  return ltcHead('ใบยืมครุภัณฑ์ทางการแพทย์ LTC', r, 'เลขที่') + `
-  <p class="ind">ข้าพเจ้า ${lf(r.bName, 160)} สถานะ ${lf(r.bRole, 50)} โทรศัพท์ ${lf(r.bPhone, 100)} ขอยืมครุภัณฑ์ทางการแพทย์ตามรายการข้างล่างนี้ เพื่อใช้ในการดูแลผู้มีภาวะพึ่งพิง ชื่อ ${lf(r.pName, 160)} ที่อยู่ ${lf(r.pAddr, 200)} Care Plan ${lf(r.carePlan, 100)}</p>
-  <table class="dtb"><thead><tr><th style="width:36px">ลำดับ</th><th>รายการครุภัณฑ์</th><th style="width:130px">เลขทะเบียน / Serial No.</th><th style="width:50px">จำนวน</th><th style="width:130px">สภาพครุภัณฑ์ก่อนยืม</th><th style="width:130px">อุปกรณ์ส่วนควบ</th><th style="width:100px">หมายเหตุ</th></tr></thead>
-  <tbody>${items.map((x, i) => `<tr><td class="c">${i + 1}</td><td>${esc(x.item)}</td><td>${esc(x.code || '')}</td><td class="c">${+x.qty || 1}</td><td>${esc(x.cond || '')}</td><td>${esc(x.acc || '')}</td><td>${esc(x.note || '')}</td></tr>`).join('')}<tr><td class="c">&nbsp;</td><td></td><td></td><td></td><td></td><td></td><td></td></tr></tbody></table>
-  <p class="ind">กำหนดส่งคืน ${lf(r.due ? thDate(r.due) : '', 110)} (ถ้ามี)</p>
-  <div class="cl"><b>ข้อตกลงการดูแลรักษาและการส่งคืน</b><ol>
-    <li>ผู้ยืมรับรองว่าจะใช้ครุภัณฑ์เพื่อการดูแลผู้มีภาวะพึ่งพิงตามที่ระบุเท่านั้น และจะไม่นำไปให้ผู้อื่นยืมต่อ จำหน่าย จำนำ หรือย้ายสถานที่ใช้งานโดยไม่แจ้งเจ้าหน้าที่</li>
-    <li>ผู้ยืมจะดูแลรักษาครุภัณฑ์ให้อยู่ในสภาพใช้งานได้ดี ทำความสะอาดสม่ำเสมอ หากชำรุดเสียหายหรือสูญหายจะแจ้งเจ้าหน้าที่ทันที</li>
-    <li>เมื่อสิ้นสุดการดูแล ผู้ป่วยพ้นภาวะพึ่งพิง หรือเมื่อเจ้าหน้าที่ร้องขอ ผู้ยืมจะส่งคืนครุภัณฑ์พร้อมอุปกรณ์ส่วนควบในสภาพเรียบร้อยภายใน 7 วัน</li></ol></div>
-  <div class="sgs g3">${lsig('ผู้ยืมครุภัณฑ์<br>(ผู้มีภาวะพึ่งพิง)', r.pName)}${lsig('พยาน<br>(CG)', r.cg || r.witness)}${lsig('ผู้อนุมัติให้ยืมครุภัณฑ์<br>(ผอ.รพ.สต.บ้านนายอ)', r.cm || r.issuer)}</div>
-  <div class="ret"><b>บันทึกการรับคืน</b> วันที่รับคืน ${lf(r.retDate ? thDate(r.retDate) : '', 100)} สภาพเมื่อรับคืน ${lf(r.retCond, 120)} ผู้รับคืน ${lf('', 110)}</div>`;
+  const e = ltcElderOf(r), self = e && r.bName && r.bName === r.pName;
+  const condCell = x => { if (!x) return `${cb(false)} ดี/ปกติ ${cb(false)} มีตำหนิ: ${'.'.repeat(10)}`; const c = String(x.cond || ''), bad = c && /ตำหนิ|ชำรุด|รอย|แตก|เสีย/.test(c), good = !bad; return `${cb(good)} ดี/ปกติ ${cb(bad)} มีตำหนิ: ${bad ? esc(c) : '.'.repeat(10)}`; };
+  const rows = LTC_EQ_STD.map(([n, cat, unit], i) => {
+    const h = items.filter(x => x.item === n), x = h[0], q = h.reduce((t, y) => t + (+y.qty || 1), 0);
+    const nm = n + (/Oxygen/.test(n) ? ' ขนาด ..... ลิตร' : '');
+    return `<tr><td class="c">${i + 1}</td><td class="c">ครุภัณฑ์0000<br>หมวด ${cat}</td><td>${esc(nm)}</td><td>${esc(h.map(y => y.code).filter(Boolean).join(', '))}</td><td class="c">${h.length ? q + ' ' : ''}${esc(unit)}</td><td>${condCell(x)}</td><td>${esc(h.map(y => [y.note, y.acc && 'ส่วนควบ: ' + y.acc].filter(Boolean).join(' ')).filter(Boolean).join(', '))}</td></tr>`;
+  }).join('');
+  const ex = ltcExtra(items, LTC_EQ_STD).map((x, i) => `<tr><td class="c">${LTC_EQ_STD.length + 1 + i}</td><td></td><td>${esc(x.item)}</td><td>${esc(x.code || '')}</td><td class="c">${+x.qty || 1}</td><td>${condCell(x)}</td><td>${esc([x.note, x.acc && 'ส่วนควบ: ' + x.acc].filter(Boolean).join(' '))}</td></tr>`).join('');
+  return ltcFormHead('ส่วนที่ 2: สัญญายืมและใบยืมครุภัณฑ์ทางการแพทย์ (LTC) รายบุคคล') + `
+  <div class="row2"><div><b>สัญญาเลขที่:</b> ${r.docNo ? lf(r.docNo, 80) : 'LTC-EQ-' + '.'.repeat(9) + '/' + '.'.repeat(10)}</div><div></div></div>
+  <p style="margin:3px 0"><b>ทำที่:</b> โรงพยาบาลส่งเสริมสุขภาพตำบลบ้านนายอ สังกัด อบจ.สกลนคร</p>
+  <p style="margin:3px 0">${lfDate(r.date)}</p>
+  <p class="ind">สัญญานี้ทำขึ้นระหว่าง โรงพยาบาลส่งเสริมสุขภาพตำบลบ้านนายอ โดย ${lf(r.cm || r.issuer, 200)} ตำแหน่ง ผู้อำนวยการโรงพยาบาลส่งเสริมสุขภาพตำบลบ้านนายอ ซึ่งต่อไปในสัญญานี้เรียกว่า “ผู้ให้ยืม” ฝ่ายหนึ่ง กับ</p>
+  <p class="ind" style="margin-top:0">ข้าพเจ้า (นาย/นาง/นางสาว) ${lf(r.bName, 200)} อายุ ${lf(self && e.birthdate ? String(age(e.birthdate)) : '', 40)} ปี เลขประจำตัวประชาชน: ${lf(self && e.cid ? cidFmt(e.cid) : '', 140)} ที่อยู่ปัจจุบัน: บ้านเลขที่ ${lf(self ? e.house : '', 50)} หมู่ที่ ${lf(self ? e.moo : '', 40)} หมู่บ้าน ${lf(self ? e.addr : '', 110)} ${esc(orgFull())} เบอร์โทรศัพท์: ${lf(r.bPhone, 120)} มีความสัมพันธ์เป็น ${lf(r.bRel || (self ? 'ตนเอง' : ''), 110)} ของผู้รับบริการชื่อ: ${lf(r.pName, 200)} เลขประจำตัวประชาชน: ${lf(e && e.cid ? cidFmt(e.cid) : '', 140)} ซึ่งต่อไปในสัญญานี้เรียกว่า “ผู้ยืม” อีกฝ่ายหนึ่ง</p>
+  <p class="ind" style="margin-top:0">คู่สัญญาทั้งสองฝ่ายตกลงทำสัญญาการยืม-คืนครุภัณฑ์ทางการแพทย์ LTC เพื่อใช้ในการดูแลฟื้นฟูสมรรถภาพรายบุคคล ดังนี้:</p>
+  <p style="margin:6px 0 0"><b>1. รายละเอียดครุภัณฑ์ทางการแพทย์ที่ขอยืม</b></p>
+  <table class="dtb"><thead><tr><th style="width:34px">ลำดับ</th><th style="width:78px">รหัสหมวด</th><th>รายการครุภัณฑ์ทางการแพทย์</th><th style="width:105px">หมายเลขครุภัณฑ์ อบจ. / Serial No.</th><th style="width:50px">จำนวน</th><th style="width:120px">สภาพ ณ วันส่งมอบ</th><th style="width:80px">หมายเหตุ</th></tr></thead><tbody>${rows}${ex}</tbody></table>
+  <p style="margin:6px 0 0"><b>2. กำหนดระยะเวลาการยืม</b></p>
+  <p class="ind" style="margin:2px 0">เริ่มตั้งแต่${lfDate(r.date)} ถึง${lfDate(r.due)} (คราวละไม่เกิน 6 เดือน หรือ 1 ปี) หากมีความจำเป็นต้องใช้ต่อ ให้ผู้ยืมยื่นคำร้องขอต่อสัญญาก่อนสิ้นสุดสัญญาไม่น้อยกว่า 15 วัน</p>
+  <div class="cl"><b>3. ข้อตกลงและเงื่อนไขความรับผิดชอบ</b><ol>
+    <li>ผู้ยืมจะนำครุภัณฑ์ไปใช้เพื่อดูแลผู้รับบริการตามชื่อที่ระบุในสัญญานี้ ณ ที่อยู่ที่ระบุไว้เท่านั้น ห้ามนำไปให้ผู้อื่นยืมต่อหรือนำไปแสวงหาผลประโยชน์อื่นใด</li>
+    <li>ผู้ยืมมีหน้าที่ดูแลรักษา ทำความสะอาด ใช้งานตามคำแนะนำของเจ้าหน้าที่สาธารณสุข และระมัดระวังมิให้เกิดความเสียหาย</li>
+    <li>หากครุภัณฑ์ชำรุดเสียหายจากการใช้งานตามปกติ ผู้ยืมต้องรีบแจ้ง Care Manager หรือเจ้าหน้าที่ รพ.สต.บ้านนายอ เพื่อประสานงานตรวจเช็กและซ่อมบำรุง</li>
+    <li>หากเกิดความเสียหาย สูญหาย อันเกิดจากความประมาทเลินเล่อหรือเจตนา ผู้ยืมยินยอมชดใช้ค่าเสียหายหรือซ่อมแซมให้อยู่ในสภาพเดิม</li>
+    <li>ผู้ยืมยินยอมส่งมอบครุภัณฑ์คืนแก่ รพ.สต.บ้านนายอ ทันที เมื่อ: ผู้รับบริการฟื้นฟูสมรรถภาพจนหมดความจำเป็นต้องใช้ / ผู้รับบริการย้ายที่อยู่อาศัยออกนอกเขตรับผิดชอบของ รพ.สต.บ้านนายอ / ผู้รับบริการถึงแก่กรรม / ครบกำหนดสัญญาและไม่ได้รับการต่อสัญญา</li></ol>
+    <div class="ind">สัญญานี้ทำขึ้นเป็นสองฉบับ มีข้อความถูกต้องตรงกัน คู่สัญญาได้อ่านและเข้าใจข้อความทั้งหมดแล้ว จึงลงลายมือชื่อไว้เป็นหลักฐาน</div></div>
+  <div class="sgs g2">${lsig('ผู้ยืม (ผู้ป่วย / ผู้ดูแล / ญาติ)', r.bName || r.pName, ' ')}${lsig('ผู้ให้ยืม (ผู้อำนวยการ รพ.สต.บ้านนายอ / ผู้รับมอบอำนาจ)', r.cm || r.issuer, ' ')}${lsig('พยาน (Care Manager / เจ้าหน้าที่ LTC)', r.cg || r.witness, ' ')}${lsig('พยาน (ผู้ใหญ่บ้าน / ประธาน อสม. / อสม.ประจำตัว)', '', ' ')}</div>
+  <div class="ret"><b>ส่วนบันทึกการตรวจสอบและรับคืนครุภัณฑ์ (สำหรับเจ้าหน้าที่บันทึก ณ วันส่งคืน)</b><br>
+  <div style="margin:3px 0">วันที่ส่งคืน: ${lfDate(r.retDate)}</div>
+  <div>สภาพครุภัณฑ์ ณ วันรับคืน:<br>${cb(false)} ครบถ้วน สภาพสมบูรณ์ พร้อมนำไปให้บริการรายอื่นต่อ<br>${cb(false)} ชำรุดตามสภาพอายุการใช้งานปกติ (รับคืนได้)<br>${cb(false)} ชำรุดเสียหายจากการใช้งานผิดวิธี / สูญหาย รายละเอียด: ${'.'.repeat(50)}</div>
+  <div style="margin-top:3px">ข้อตกลงการชดใช้/การดำเนินการ: ${r.retCond ? lf(r.retCond, 300) : '.'.repeat(80)}</div>
+  <div class="sgs g2">${lsig('ผู้ส่งคืนครุภัณฑ์', '', ' ')}${lsig('ผู้ตรวจรับคืน (เจ้าหน้าที่ รพ.สต.บ้านนายอ)', '', ' ')}</div></div>`;
 }
 
 /* =====================================================================
