@@ -2444,7 +2444,7 @@ async function txnDel(id) { if (!await ask('ลบรายการนี้? (
 /* =====================================================================
    PAGE : วัสดุ/ครุภัณฑ์ LTC — ระบบทะเบียนคุมการเบิกและการยืม
    แท็บ 0 สต๊อกวัสดุและครุภัณฑ์ LTC (รับเข้า-จ่ายออก ตัดสต๊อกอัตโนมัติ) · แท็บ 1 วัสดุอุปกรณ์ LTC (ใบเบิก)
-   แท็บ 2 ครุภัณฑ์ทางการแพทย์ LTC (สัญญายืม) · แท็บ 3 พิมพ์เอกสาร/สำรองข้อมูล
+   แท็บ 2 ครุภัณฑ์ทางการแพทย์ LTC (ใบยืม) · แท็บ 3 พิมพ์เอกสาร/สำรองข้อมูล
    เก็บข้อมูลที่ Firebase: ltcMat (วัสดุ) · ltcEq (ครุภัณฑ์) · ltcStock (ประวัติรับเข้า/จ่ายออกของสต๊อก)
    ===================================================================== */
 PAGES.mat = { title: 'วัสดุ/ครุภัณฑ์ LTC', render: pLtc };
@@ -2452,7 +2452,7 @@ const LTC_MAT_ITEMS = ['ที่นอนลม (แบบลอน)', 'ที�
 const LTC_EQ_ITEMS = ['เตียงผู้ป่วยทั่วไป', 'เตียงผู้ป่วย 3 ไกร์ (ชนิดมือหมุน)', 'เตียงผู้ป่วย 3 ไกร์ (ชนิดไฟฟ้า)', 'เครื่องผลิตออกซิเจน (Oxygen Concentrator)', 'เครื่องดูดเสมหะ (Suction Machine)', 'รถเข็นผู้ป่วย (ชนิดมาตรฐาน)', 'รถเข็นผู้ป่วย (ชนิดปรับเอน)'];
 const LTCK = {
   mat: { col: 'ltcMat', label: 'วัสดุอุปกรณ์ LTC', items: LTC_MAT_ITEMS, pre: 'LM', dl: 'ltcDlMat', act: 'เบิก', doc: 'ใบเบิกวัสดุอุปกรณ์ LTC' },
-  eq: { col: 'ltcEq', label: 'ครุภัณฑ์ทางการแพทย์ LTC', items: LTC_EQ_ITEMS, pre: 'LE', dl: 'ltcDlEq', act: 'ยืม', doc: 'สัญญายืมครุภัณฑ์ LTC' }
+  eq: { col: 'ltcEq', label: 'ครุภัณฑ์ทางการแพทย์ LTC', items: LTC_EQ_ITEMS, pre: 'LE', dl: 'ltcDlEq', act: 'ยืม', doc: 'ใบยืมครุภัณฑ์ LTC' }
 };
 const LTC_ROLES = ['ผู้มีภาวะพึ่งพิง', 'CM', 'CG', 'ญาติ', 'อื่นๆ'];
 const LTC = { tab: 'mat', q: '', st: '', pq: '' };
@@ -2492,7 +2492,7 @@ function ltcTab(kind) {
   <div id="ltcTbl">${ltcTable(kind)}</div>`;
 }
 function ltcActs(kind, r, withPrintOnly) {
-  const pr = `<button class="btn btn-o btn-s" onclick="ltcPrint('${kind}','${r.id}')">🖨 พิมพ์${kind === 'mat' ? 'ใบเบิก' : 'สัญญา'}</button>`;
+  const pr = `<button class="btn btn-o btn-s" onclick="ltcPrint('${kind}','${r.id}')">🖨 พิมพ์${kind === 'mat' ? 'ใบเบิก' : 'ใบยืม'}</button>`;
   if (withPrintOnly) return pr;
   return `<div class="ltc-acts">${canEdit() && r.status !== 'returned' ? `<button class="btn btn-s" onclick="ltcReturnForm('${kind}','${r.id}')">↩ รับคืน</button>` : ''}${pr}${canEdit() ? `<button class="btn btn-o btn-s" onclick="ltcForm('${kind}','${r.id}')">แก้ไข</button>` : ''}${ltcCanDel() ? `<button class="btn btn-d btn-s" onclick="ltcDel('${kind}','${r.id}')">ลบ</button>` : ''}</div>`;
 }
@@ -2521,7 +2521,7 @@ function ltcForm(kind, id) {
   openModal(id ? 'แก้ไขทะเบียน' + k.label : (isEq ? 'บันทึกการยืมครุภัณฑ์ทางการแพทย์ LTC' : 'บันทึกการเบิกวัสดุอุปกรณ์ LTC'), `
   <datalist id="ltcDlNames">${[...new Set(names)].map(n => `<option value="${esc(n)}">`).join('')}</datalist>
   <div class="grid g3">
-    ${field(isEq ? 'วันที่ทำสัญญายืม' : 'วันที่เบิกยืม', inp('l_date', r.date || today(), 'date'), '', true)}${field('กำหนดคืน (ถ้ามี)', inp('l_due', r.due || '', 'date'))}${field('เลขที่เอกสาร', inp('l_docno', r.docNo || ltcNextNo(kind)))}
+    ${field(isEq ? 'วันที่ยืม' : 'วันที่เบิกยืม', inp('l_date', r.date || today(), 'date'), '', true)}${field('กำหนดคืน (ถ้ามี)', inp('l_due', r.due || '', 'date'))}${field('เลขที่เอกสาร', inp('l_docno', r.docNo || ltcNextNo(kind)))}
     ${field(isEq ? 'ชื่อครุภัณฑ์' : 'รายการวัสดุ LTC', `<select id="l_item">${opts(stkCalc().filter(x => x.grp === kind).map(x => [x.name, x.name + ' (คงคลัง ' + x.bal + ')']), r.item ? stkName(r.item) : '', '- เลือกรายการ -')}</select>`, 'span2', true)}${field(isEq ? 'เลขทะเบียนครุภัณฑ์ / หมายเลขเครื่อง' : 'รหัสวัสดุอุปกรณ์ / Serial No.', inp('l_code', r.code || ''))}
     ${isEq ? '' : field('จำนวน', inp('l_qty', r.qty || 1, 'number', 'min="1"'), '', true)}
   </div>
@@ -2889,19 +2889,15 @@ function ltcDocMat(r, items = [r]) {
   <div class="ret"><b>บันทึกการรับคืน</b> วันที่รับคืน ${lf(r.retDate ? thDate(r.retDate) : '', 100)} สภาพเมื่อรับคืน ${lf(r.retCond, 120)} ผู้รับคืน ${lf('', 110)}</div>`;
 }
 function ltcDocEq(r, items = [r]) {
-  return ltcHead('สัญญาการยืมและส่งมอบครุภัณฑ์ทางการแพทย์ LTC', r, 'สัญญาเลขที่') + `
-  <div class="dt3" style="margin:-2px 0 8px">(ครุภัณฑ์กองทุนหลักประกันสุขภาพ / หน่วยงาน LTC)</div>
-  <p class="ind">สัญญาฉบับนี้ทำขึ้นที่ ${esc(ORG.name)} ${esc(ORG.area)} ระหว่าง ${esc(ORG.name)} โดย ${lf(r.cm || r.issuer, 150)} ซึ่งต่อไปนี้เรียกว่า "ผู้ให้ยืม" ฝ่ายหนึ่ง กับ ${lf(r.bName, 150)} (${lf(r.bRole, 40)}) ความสัมพันธ์กับผู้ป่วย ${lf(r.bRel, 90)} โทรศัพท์ ${lf(r.bPhone, 100)} ซึ่งต่อไปนี้เรียกว่า "ผู้ยืม" อีกฝ่ายหนึ่ง โดยมีข้อตกลงดังนี้</p>
-  <p class="ind">ผู้ยืมขอยืมครุภัณฑ์เพื่อใช้ดูแลผู้มีภาวะพึ่งพิง ชื่อ ${lf(r.pName, 160)} ที่อยู่ ${lf(r.pAddr, 200)} Care Plan ${lf(r.carePlan, 100)}</p>
-  <table class="dtb"><thead><tr><th style="width:36px">ลำดับ</th><th>ชื่อครุภัณฑ์</th><th style="width:150px">เลขทะเบียนครุภัณฑ์ / หมายเลขเครื่อง</th><th style="width:140px">สภาพก่อนยืม</th><th style="width:170px">อุปกรณ์ส่วนควบ</th></tr></thead>
-  <tbody>${items.map((x, i) => `<tr><td class="c">${i + 1}</td><td>${esc(x.item)}</td><td>${esc(x.code || '')}</td><td>${esc(x.cond || '')}</td><td>${esc(x.acc || '')}</td></tr>`).join('')}</tbody></table>
-  <p class="ind">กำหนดส่งคืน ${lf(r.due ? thDate(r.due) : '', 110)}</p>
-  <div class="cl"><b>เงื่อนไขสัญญา</b><ol>
-    <li>ผู้ยืมจะใช้ครุภัณฑ์เพื่อการดูแลผู้มีภาวะพึ่งพิงตามที่ระบุเท่านั้น ไม่นำไปให้ผู้อื่นยืมต่อ จำหน่าย จำนำ หรือย้ายสถานที่ใช้งานโดยไม่แจ้งผู้ให้ยืม</li>
-    <li>ผู้ยืมจะดูแลบำรุงรักษาครุภัณฑ์ให้อยู่ในสภาพใช้งานได้ดี ทำความสะอาดสม่ำเสมอ และให้เจ้าหน้าที่เข้าตรวจสอบสภาพได้</li>
-    <li>หากครุภัณฑ์ชำรุดเสียหายจากการใช้งานปกติ ให้แจ้งผู้ให้ยืมทันทีเพื่อซ่อมหรือเปลี่ยน แต่หากชำรุดหรือสูญหายเพราะความประมาท ผู้ยืมยินยอมรับผิดชอบซ่อมแซมหรือชดใช้ตามมูลค่าที่เหมาะสม</li>
-    <li>เมื่อผู้ป่วยพ้นภาวะพึ่งพิง เสียชีวิต ย้ายที่อยู่ หรือเมื่อผู้ให้ยืมร้องขอ ผู้ยืมจะส่งคืนครุภัณฑ์พร้อมอุปกรณ์ส่วนควบในสภาพเรียบร้อยภายใน 7 วัน</li></ol>
-    <div class="ind">สัญญานี้ทำขึ้นสองฉบับ มีข้อความถูกต้องตรงกัน คู่สัญญาได้อ่านและเข้าใจโดยตลอดแล้ว จึงลงนามไว้เป็นหลักฐานต่อหน้าพยาน</div></div>
+  return ltcHead('ใบยืมครุภัณฑ์ทางการแพทย์ LTC', r, 'เลขที่') + `
+  <p class="ind">ข้าพเจ้า ${lf(r.bName, 160)} สถานะ ${lf(r.bRole, 50)} โทรศัพท์ ${lf(r.bPhone, 100)} ขอยืมครุภัณฑ์ทางการแพทย์ตามรายการข้างล่างนี้ เพื่อใช้ในการดูแลผู้มีภาวะพึ่งพิง ชื่อ ${lf(r.pName, 160)} ที่อยู่ ${lf(r.pAddr, 200)} Care Plan ${lf(r.carePlan, 100)}</p>
+  <table class="dtb"><thead><tr><th style="width:36px">ลำดับ</th><th>รายการครุภัณฑ์</th><th style="width:130px">เลขทะเบียน / Serial No.</th><th style="width:50px">จำนวน</th><th style="width:130px">สภาพครุภัณฑ์ก่อนยืม</th><th style="width:130px">อุปกรณ์ส่วนควบ</th><th style="width:100px">หมายเหตุ</th></tr></thead>
+  <tbody>${items.map((x, i) => `<tr><td class="c">${i + 1}</td><td>${esc(x.item)}</td><td>${esc(x.code || '')}</td><td class="c">${+x.qty || 1}</td><td>${esc(x.cond || '')}</td><td>${esc(x.acc || '')}</td><td>${esc(x.note || '')}</td></tr>`).join('')}<tr><td class="c">&nbsp;</td><td></td><td></td><td></td><td></td><td></td><td></td></tr></tbody></table>
+  <p class="ind">กำหนดส่งคืน ${lf(r.due ? thDate(r.due) : '', 110)} (ถ้ามี)</p>
+  <div class="cl"><b>ข้อตกลงการดูแลรักษาและการส่งคืน</b><ol>
+    <li>ผู้ยืมรับรองว่าจะใช้ครุภัณฑ์เพื่อการดูแลผู้มีภาวะพึ่งพิงตามที่ระบุเท่านั้น และจะไม่นำไปให้ผู้อื่นยืมต่อ จำหน่าย จำนำ หรือย้ายสถานที่ใช้งานโดยไม่แจ้งเจ้าหน้าที่</li>
+    <li>ผู้ยืมจะดูแลรักษาครุภัณฑ์ให้อยู่ในสภาพใช้งานได้ดี ทำความสะอาดสม่ำเสมอ หากชำรุดเสียหายหรือสูญหายจะแจ้งเจ้าหน้าที่ทันที</li>
+    <li>เมื่อสิ้นสุดการดูแล ผู้ป่วยพ้นภาวะพึ่งพิง หรือเมื่อเจ้าหน้าที่ร้องขอ ผู้ยืมจะส่งคืนครุภัณฑ์พร้อมอุปกรณ์ส่วนควบในสภาพเรียบร้อยภายใน 7 วัน</li></ol></div>
   <div class="sgs g3">${lsig('ผู้รับครุภัณฑ์<br>(ผู้มีภาวะพึ่งพิง)', r.pName)}${lsig('ผู้ยืมครุภัณฑ์<br>(ญาติ, CG, CM)', r.cg || r.witness)}${lsig('ผู้อนุมัติให้ยืมครุภัณฑ์<br>(ผอ.รพ.สต.บ้านนายอ)', r.cm || r.issuer)}</div>
   <div class="ret"><b>บันทึกการรับคืน</b> วันที่รับคืน ${lf(r.retDate ? thDate(r.retDate) : '', 100)} สภาพเมื่อรับคืน ${lf(r.retCond, 120)} ผู้รับคืน ${lf('', 110)}</div>`;
 }
