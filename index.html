@@ -2779,11 +2779,43 @@ function ltcPrintTab() {
   <div class="toolbar"><input type="search" placeholder="🔍 ค้นหาเอกสาร (ชื่อผู้ป่วย / รายการ / ผู้ยืม / เลขที่)" value="${esc(LTC.pq)}" oninput="ltcPQ(this.value)" style="min-width:280px;flex:1"></div>
   <div id="ltcPTbl">${ltcPTable()}</div>`;
 }
+/* จัดกลุ่มรายบุคคล แล้วรวมรายการที่เบิก/ยืมพร้อมกันไว้ในเอกสารใบเดียว */
+function ltcPeople() {
+  const people = {};
+  ltcAll().forEach(r => {
+    const key = r.elderId || String(r.pName || '-').trim();
+    const p = people[key] || (people[key] = { key, name: r.pName || '-', addr: r.pAddr || '', docs: {} });
+    const dk = [r.kind, r.date, r.bName, r.due, r.status, r.retDate, r.cm, r.cg].join('|');
+    (p.docs[dk] || (p.docs[dk] = [])).push(r);
+  });
+  return Object.values(people).map(p => ({ ...p, docs: Object.values(p.docs) })).sort((a, b) => cmp(a.name, b.name));
+}
+function ltcDocOf(items) {
+  const r = { ...items[0], docNo: [...new Set(items.map(x => x.docNo).filter(Boolean))].join(', ') };
+  return r.kind === 'mat' ? ltcDocMat(r, items) : ltcDocEq(r, items);
+}
+function ltcPrintPerson(i, kind, j) {
+  const p = ltcPeople()[i]; if (!p) return;
+  const docs = j === undefined ? p.docs.filter(d => d[0].kind === kind) : [p.docs[j]];
+  ltcPreview((kind === 'mat' ? 'ใบเบิกวัสดุ' : 'ใบยืมครุภัณฑ์') + ' — ' + esc(p.name), docs.map(ltcDocOf).join('<div style="break-after:page;height:12mm"></div>'));
+}
 function ltcPTable() {
-  const q = (LTC.pq || '').trim().toLowerCase(), all = ltcAll();
-  const rows = all.filter(r => !q || [r.pName, r.code, r.item, r.bName, r.docNo, r.pAddr].some(x => String(x || '').toLowerCase().includes(q)));
-  if (!rows.length) return `<div class="card empty">${all.length ? 'ไม่พบเอกสารที่ตรงกับคำค้น' : 'ยังไม่มีรายการให้พิมพ์เอกสาร'}</div>`;
-  return `<div class="tw"><table><thead><tr><th>เลขที่ / วันที่</th><th>ประเภทเอกสาร</th><th>รายการ</th><th>ผู้มีภาวะพึ่งพิง</th><th>ผู้เบิก/ยืม</th><th>สถานะ</th><th></th></tr></thead><tbody>${rows.slice(0, 400).map(r => `<tr><td><b>${esc(r.docNo || '-')}</b><div class="mu sm">${thDate(r.date)}</div></td><td>${r.kind === 'mat' ? 'ใบเบิกวัสดุอุปกรณ์ LTC' : 'สัญญายืมครุภัณฑ์ LTC'}</td><td>${esc(r.item)}</td><td>${esc(r.pName || '-')}</td><td>${esc(r.bName || '-')}</td><td>${ltcBadge(r)}</td><td class="n">${ltcActs(r.kind, r, true)}</td></tr>`).join('')}</tbody></table></div>`;
+  const q = (LTC.pq || '').trim().toLowerCase(), people = ltcPeople();
+  const hit = p => !q || p.docs.flat().some(r => [r.pName, r.code, r.item, r.bName, r.docNo, r.pAddr].some(x => String(x || '').toLowerCase().includes(q)));
+  const html = people.map((p, i) => {
+    if (!hit(p)) return '';
+    const n = k => p.docs.filter(d => d[0].kind === k).length;
+    const all = (k, label) => n(k) ? `<button class="btn btn-s" onclick="ltcPrintPerson(${i},'${k}')">🖨 ${label} (${n(k)} ใบ)</button>` : '';
+    return `<div class="card" style="margin-bottom:12px"><div class="row sp" style="margin-bottom:8px"><div><b>${esc(p.name)}</b><div class="mu sm">${esc(p.addr)}</div></div>
+      <div class="row" style="gap:8px;flex-wrap:wrap">${all('mat', 'ใบเบิกวัสดุ')}${all('eq', 'ใบยืมครุภัณฑ์')}</div></div>
+      <div class="tw"><table><thead><tr><th>เลขที่ / วันที่</th><th>ประเภทเอกสาร</th><th>รายการ</th><th>ผู้เบิก/ยืม</th><th>สถานะ</th><th></th></tr></thead><tbody>${p.docs.map((d, j) => `<tr>
+        <td>${d.map(r => `<b>${esc(r.docNo || '-')}</b>`).join('<br>')}<div class="mu sm">${thDate(d[0].date)}</div></td>
+        <td>${d[0].kind === 'mat' ? 'ใบเบิกวัสดุ' : 'ใบยืมครุภัณฑ์'}</td>
+        <td>${d.map(r => esc(r.item) + (r.kind === 'mat' ? ' × ' + (+r.qty || 1) : '')).join('<br>')}</td>
+        <td>${esc(d[0].bName || '-')}</td><td>${ltcBadge(d[0])}</td>
+        <td class="n"><button class="btn btn-o btn-s" onclick="ltcPrintPerson(${i},'${d[0].kind}',${j})">🖨 พิมพ์ใบนี้</button></td></tr>`).join('')}</tbody></table></div></div>`;
+  }).join('');
+  return html || `<div class="card empty">${people.length ? 'ไม่พบเอกสารที่ตรงกับคำค้น' : 'ยังไม่มีรายการให้พิมพ์เอกสาร'}</div>`;
 }
 function ltcExport() {
   const data = { app: 'ltc-register', version: 1, exportedAt: new Date().toISOString(), ltcMat: S.ltcMat || {}, ltcEq: S.ltcEq || {}, ltcStock: S.ltcStock || {} };
@@ -2827,11 +2859,11 @@ const lsig = (title, name, sub) => `<div class="sg"><div class="ln">ลงชื
 function ltcHead(title, r, noLabel) {
   return `<div class="dh"><div class="dno">${noLabel} ${lf(r.docNo, 80)}<br>วันที่ ${lf(thDate(r.date), 80)}</div><div class="dt">${esc(ORG.name)} ${esc(ORG.area)}</div><div class="dt2">${title}</div><div class="dt3">งานดูแลระยะยาวด้านสาธารณสุข (Long Term Care : LTC)</div></div>`;
 }
-function ltcDocMat(r) {
+function ltcDocMat(r, items = [r]) {
   return ltcHead('ใบเบิกวัสดุอุปกรณ์ทางการแพทย์ LTC', r, 'เลขที่') + `
   <p class="ind">ข้าพเจ้า ${lf(r.bName, 160)} สถานะ ${lf(r.bRole, 50)} โทรศัพท์ ${lf(r.bPhone, 100)} ขอเบิกวัสดุอุปกรณ์ทางการแพทย์ตามรายการข้างล่างนี้ เพื่อใช้ในการดูแลผู้มีภาวะพึ่งพิง ชื่อ ${lf(r.pName, 160)} ที่อยู่ ${lf(r.pAddr, 200)} Care Plan ${lf(r.carePlan, 100)}</p>
   <table class="dtb"><thead><tr><th style="width:36px">ลำดับ</th><th>รายการวัสดุอุปกรณ์</th><th style="width:130px">รหัส / Serial No.</th><th style="width:50px">จำนวน</th><th style="width:150px">สภาพอุปกรณ์ก่อนส่งมอบ</th><th style="width:110px">หมายเหตุ</th></tr></thead>
-  <tbody><tr><td class="c">1</td><td>${esc(r.item)}</td><td>${esc(r.code || '')}</td><td class="c">${+r.qty || 1}</td><td>${esc(r.cond || '')}</td><td>${esc(r.note || '')}</td></tr><tr><td class="c">&nbsp;</td><td></td><td></td><td></td><td></td><td></td></tr></tbody></table>
+  <tbody>${items.map((x, i) => `<tr><td class="c">${i + 1}</td><td>${esc(x.item)}</td><td>${esc(x.code || '')}</td><td class="c">${+x.qty || 1}</td><td>${esc(x.cond || '')}</td><td>${esc(x.note || '')}</td></tr>`).join('')}<tr><td class="c">&nbsp;</td><td></td><td></td><td></td><td></td><td></td></tr></tbody></table>
   <p class="ind">กำหนดส่งคืน ${lf(r.due ? thDate(r.due) : '', 110)} (ถ้ามี)</p>
   <div class="cl"><b>ข้อตกลงการดูแลรักษาและการส่งคืน</b><ol>
     <li>ผู้เบิกยืมรับรองว่าจะใช้วัสดุอุปกรณ์เพื่อการดูแลผู้มีภาวะพึ่งพิงตามที่ระบุเท่านั้น และจะไม่นำไปให้ผู้อื่นยืมต่อหรือใช้เพื่อประโยชน์อื่น</li>
@@ -2840,13 +2872,13 @@ function ltcDocMat(r) {
   <div class="sgs g3">${lsig('ผู้มีภาวะพึ่งพิง<br>(ผู้รับวัสดุ)', r.pName)}${lsig('CG ผู้รับผิดชอบผู้มีภาวะพึ่งพิง<br>(พยาน)', r.cg || r.witness)}${lsig('ผู้จัดการระบบการดูแลระยะยาว (CM)<br>(ผู้จ่ายวัสดุ)', r.cm || r.issuer)}</div>
   <div class="ret"><b>บันทึกการรับคืน</b> วันที่รับคืน ${lf(r.retDate ? thDate(r.retDate) : '', 100)} สภาพเมื่อรับคืน ${lf(r.retCond, 120)} ผู้รับคืน ${lf('', 110)}</div>`;
 }
-function ltcDocEq(r) {
+function ltcDocEq(r, items = [r]) {
   return ltcHead('สัญญาการยืมและส่งมอบครุภัณฑ์ทางการแพทย์ LTC', r, 'สัญญาเลขที่') + `
   <div class="dt3" style="margin:-2px 0 8px">(ครุภัณฑ์กองทุนหลักประกันสุขภาพ / หน่วยงาน LTC)</div>
   <p class="ind">สัญญาฉบับนี้ทำขึ้นที่ ${esc(ORG.name)} ${esc(ORG.area)} ระหว่าง ${esc(ORG.name)} โดย ${lf(r.cm || r.issuer, 150)} ซึ่งต่อไปนี้เรียกว่า "ผู้ให้ยืม" ฝ่ายหนึ่ง กับ ${lf(r.bName, 150)} (${lf(r.bRole, 40)}) ความสัมพันธ์กับผู้ป่วย ${lf(r.bRel, 90)} โทรศัพท์ ${lf(r.bPhone, 100)} ซึ่งต่อไปนี้เรียกว่า "ผู้ยืม" อีกฝ่ายหนึ่ง โดยมีข้อตกลงดังนี้</p>
   <p class="ind">ผู้ยืมขอยืมครุภัณฑ์เพื่อใช้ดูแลผู้มีภาวะพึ่งพิง ชื่อ ${lf(r.pName, 160)} ที่อยู่ ${lf(r.pAddr, 200)} Care Plan ${lf(r.carePlan, 100)}</p>
   <table class="dtb"><thead><tr><th style="width:36px">ลำดับ</th><th>ชื่อครุภัณฑ์</th><th style="width:150px">เลขทะเบียนครุภัณฑ์ / หมายเลขเครื่อง</th><th style="width:140px">สภาพก่อนยืม</th><th style="width:170px">อุปกรณ์ส่วนควบ</th></tr></thead>
-  <tbody><tr><td class="c">1</td><td>${esc(r.item)}</td><td>${esc(r.code || '')}</td><td>${esc(r.cond || '')}</td><td>${esc(r.acc || '')}</td></tr></tbody></table>
+  <tbody>${items.map((x, i) => `<tr><td class="c">${i + 1}</td><td>${esc(x.item)}</td><td>${esc(x.code || '')}</td><td>${esc(x.cond || '')}</td><td>${esc(x.acc || '')}</td></tr>`).join('')}</tbody></table>
   <p class="ind">กำหนดส่งคืน ${lf(r.due ? thDate(r.due) : '', 110)}</p>
   <div class="cl"><b>เงื่อนไขสัญญา</b><ol>
     <li>ผู้ยืมจะใช้ครุภัณฑ์เพื่อการดูแลผู้มีภาวะพึ่งพิงตามที่ระบุเท่านั้น ไม่นำไปให้ผู้อื่นยืมต่อ จำหน่าย จำนำ หรือย้ายสถานที่ใช้งานโดยไม่แจ้งผู้ให้ยืม</li>
