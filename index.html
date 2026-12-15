@@ -2543,9 +2543,9 @@ function ltcForm(kind, id) {
     </div></div>
   <div class="sec"><b>ผู้ลงนามในเอกสาร</b> <span class="mu sm">(ใช้แสดงชื่อใต้ช่องลงนามตอนพิมพ์ — เว้นว่างได้)</span>
     <div class="grid g3 mt2">
-      ${field('1. ผู้มีภาวะพึ่งพิง (' + (isEq ? 'ผู้ยืมครุภัณฑ์' : 'ผู้รับวัสดุ') + ')', inp('l_sign1', r.pName || '', 'text', 'readonly tabindex="-1" style="background:#f1f5f3" placeholder="ใช้ชื่อผู้มีภาวะพึ่งพิงด้านบนอัตโนมัติ"'))}
-      ${field('2. CG ผู้รับผิดชอบผู้มีภาวะพึ่งพิง (พยาน)', inp('l_cg', r.cg || r.witness || '', 'text', 'list="ltcDlNames"'))}
-      ${field('3. ผู้จัดการระบบการดูแลระยะยาว (CM) (' + (isEq ? 'ผู้ให้ยืมครุภัณฑ์' : 'ผู้จ่ายวัสดุ') + ')', inp('l_cm', r.cm || r.issuer || '', 'text', 'list="ltcDlNames"'))}
+      ${field(isEq ? '1. ผู้รับครุภัณฑ์ (ผู้มีภาวะพึ่งพิง)' : '1. ผู้รับวัสดุ/อุปกรณ์ (ผู้มีภาวะพึ่งพิง)', inp('l_sign1', r.pName || '', 'text', 'readonly tabindex="-1" style="background:#f1f5f3" placeholder="ใช้ชื่อผู้มีภาวะพึ่งพิงด้านบนอัตโนมัติ"'))}
+      ${field(isEq ? '2. ผู้ยืมครุภัณฑ์ (ญาติ, CG, CM)' : '2. ผู้เบิกวัสดุ/อุปกรณ์ (ญาติ, CG, CM)', inp('l_cg', r.cg || r.witness || '', 'text', 'list="ltcDlNames"'))}
+      ${field(isEq ? '3. ผู้อนุมัติให้ยืมครุภัณฑ์ (ผอ.รพ.สต.บ้านนายอ)' : '3. ผู้อนุมัติให้เบิกวัสดุ/อุปกรณ์ (ผอ.รพ.สต.บ้านนายอ)', inp('l_cm', r.cm || r.issuer || '', 'text', 'list="ltcDlNames"'))}
     </div></div>`,
     `<button class="btn btn-o" onclick="closeModal()">ยกเลิก</button><button class="btn" onclick="ltcSave('${kind}','${id || ''}')">บันทึก</button>`, true);
 }
@@ -2559,7 +2559,6 @@ function ltcPick(id) {
   if ($('l_bname') && $('l_bname').dataset.touched === '0') { set('l_bname', fullName(e)); set('l_brole', 'ผู้มีภาวะพึ่งพิง'); if (!val('l_bphone')) set('l_bphone', e.phone || ''); }
   else if (!val('l_bname') && e.cgId && S.cgs[e.cgId]) { set('l_bname', pName(S.cgs[e.cgId])); set('l_brole', 'CG'); if (!val('l_bphone')) set('l_bphone', S.cgs[e.cgId].phone || ''); }
   if (!val('l_cg') && e.cgId && S.cgs[e.cgId]) set('l_cg', pName(S.cgs[e.cgId]));
-  if (!val('l_cm') && e.cmId && S.cms[e.cmId]) set('l_cm', pName(S.cms[e.cmId]));
 }
 async function ltcSave(kind, id) {
   const k = LTCK[kind], isEq = kind === 'eq';
@@ -2886,7 +2885,7 @@ function ltcDocMat(r, items = [r]) {
     <li>ผู้เบิกยืมรับรองว่าจะใช้วัสดุอุปกรณ์เพื่อการดูแลผู้มีภาวะพึ่งพิงตามที่ระบุเท่านั้น และจะไม่นำไปให้ผู้อื่นยืมต่อหรือใช้เพื่อประโยชน์อื่น</li>
     <li>ผู้เบิกยืมจะดูแลรักษาอุปกรณ์ให้อยู่ในสภาพใช้งานได้ดี หากชำรุดเสียหายหรือสูญหายจะแจ้งเจ้าหน้าที่ทันที</li>
     <li>เมื่อสิ้นสุดการดูแล ผู้ป่วยพ้นภาวะพึ่งพิง หรือเมื่อเจ้าหน้าที่ร้องขอ ผู้เบิกยืมจะส่งคืนอุปกรณ์ในสภาพเรียบร้อยภายใน 7 วัน</li></ol></div>
-  <div class="sgs g3">${lsig('ผู้มีภาวะพึ่งพิง<br>(ผู้รับวัสดุ)', r.pName)}${lsig('CG ผู้รับผิดชอบผู้มีภาวะพึ่งพิง<br>(พยาน)', r.cg || r.witness)}${lsig('ผู้จัดการระบบการดูแลระยะยาว (CM)<br>(ผู้จ่ายวัสดุ)', r.cm || r.issuer)}</div>
+  <div class="sgs g3">${lsig('ผู้รับวัสดุ/อุปกรณ์<br>(ผู้มีภาวะพึ่งพิง)', r.pName)}${lsig('ผู้เบิกวัสดุ/อุปกรณ์<br>(ญาติ, CG, CM)', r.cg || r.witness)}${lsig('ผู้อนุมัติให้เบิกวัสดุ/อุปกรณ์<br>(ผอ.รพ.สต.บ้านนายอ)', r.cm || r.issuer)}</div>
   <div class="ret"><b>บันทึกการรับคืน</b> วันที่รับคืน ${lf(r.retDate ? thDate(r.retDate) : '', 100)} สภาพเมื่อรับคืน ${lf(r.retCond, 120)} ผู้รับคืน ${lf('', 110)}</div>`;
 }
 function ltcDocEq(r, items = [r]) {
@@ -2903,7 +2902,7 @@ function ltcDocEq(r, items = [r]) {
     <li>หากครุภัณฑ์ชำรุดเสียหายจากการใช้งานปกติ ให้แจ้งผู้ให้ยืมทันทีเพื่อซ่อมหรือเปลี่ยน แต่หากชำรุดหรือสูญหายเพราะความประมาท ผู้ยืมยินยอมรับผิดชอบซ่อมแซมหรือชดใช้ตามมูลค่าที่เหมาะสม</li>
     <li>เมื่อผู้ป่วยพ้นภาวะพึ่งพิง เสียชีวิต ย้ายที่อยู่ หรือเมื่อผู้ให้ยืมร้องขอ ผู้ยืมจะส่งคืนครุภัณฑ์พร้อมอุปกรณ์ส่วนควบในสภาพเรียบร้อยภายใน 7 วัน</li></ol>
     <div class="ind">สัญญานี้ทำขึ้นสองฉบับ มีข้อความถูกต้องตรงกัน คู่สัญญาได้อ่านและเข้าใจโดยตลอดแล้ว จึงลงนามไว้เป็นหลักฐานต่อหน้าพยาน</div></div>
-  <div class="sgs g3">${lsig('ผู้มีภาวะพึ่งพิง<br>(ผู้ยืมครุภัณฑ์)', r.pName)}${lsig('CG ผู้รับผิดชอบผู้มีภาวะพึ่งพิง<br>(พยาน)', r.cg || r.witness)}${lsig('ผู้จัดการระบบการดูแลระยะยาว (CM)<br>(ผู้ให้ยืมครุภัณฑ์)', r.cm || r.issuer)}</div>
+  <div class="sgs g3">${lsig('ผู้รับครุภัณฑ์<br>(ผู้มีภาวะพึ่งพิง)', r.pName)}${lsig('ผู้ยืมครุภัณฑ์<br>(ญาติ, CG, CM)', r.cg || r.witness)}${lsig('ผู้อนุมัติให้ยืมครุภัณฑ์<br>(ผอ.รพ.สต.บ้านนายอ)', r.cm || r.issuer)}</div>
   <div class="ret"><b>บันทึกการรับคืน</b> วันที่รับคืน ${lf(r.retDate ? thDate(r.retDate) : '', 100)} สภาพเมื่อรับคืน ${lf(r.retCond, 120)} ผู้รับคืน ${lf('', 110)}</div>`;
 }
 
