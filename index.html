@@ -2896,13 +2896,10 @@ function ltcElderOf(r) { return (r.elderId && S.elders[r.elderId]) || null; }
 function ltcDocMat(r, items = [r]) {
   const e = ltcElderOf(r), g = e ? depNo(e) : 0, adl = e ? derived().adlOf(e) : null;
   const addr = e ? `บ้านเลขที่ ${lf(e.house, 50)} หมู่ที่ ${lf(e.moo, 40)} บ้าน${lf(e.addr, 120)} ${esc(orgFull())}` : `${lf(r.pAddr, 300)}`;
-  const rows = LTC_MAT_STD.map(([n, cat, unit], i) => {
-    const h = items.filter(x => x.item === n), q = h.reduce((t, x) => t + (+x.qty || 1), 0);
-    return `<tr><td class="c">${i + 1}</td><td class="c">วัสดุ0000<br>หมวด ${cat}</td><td>${esc(n)}</td><td class="c">${h.length ? q : ''}</td><td class="c">${esc(unit)}</td><td>${esc(h.map(x => x.code).filter(Boolean).join(', '))}</td><td>${esc(h.map(x => x.note).filter(Boolean).join(', '))}</td></tr>`;
+  const rows = items.map((x, i) => {
+    const sd = LTC_MAT_STD.find(t => t[0] === x.item);
+    return `<tr><td class="c">${i + 1}</td><td class="c">${sd ? 'วัสดุ0000<br>หมวด ' + sd[1] : ''}</td><td>${esc(x.item)}</td><td class="c">${+x.qty || 1}</td><td class="c">${sd ? esc(sd[2]) : ''}</td><td>${esc(x.code || '')}</td><td>${esc(x.note || '')}</td></tr>`;
   }).join('');
-  const ex = ltcExtra(items, LTC_MAT_STD), n0 = LTC_MAT_STD.length;
-  const exRows = ex.length ? ex.map((x, i) => `<tr><td class="c">${n0 + 1 + i}</td><td></td><td>อื่นๆ ${esc(x.item)}</td><td class="c">${+x.qty || 1}</td><td></td><td>${esc(x.code || '')}</td><td>${esc(x.note || '')}</td></tr>`).join('')
-    : `<tr><td class="c">${n0 + 1}</td><td></td><td>อื่นๆ ${'.'.repeat(40)}</td><td></td><td></td><td></td><td></td></tr>`;
   return ltcFormHead('ส่วนที่ 1: แบบฟอร์มใบเบิกวัสดุอุปกรณ์ทางการแพทย์ (วัสดุคงทน/ไม่สิ้นเปลือง) รายบุคคล LTC') + `
   <div class="row2"><div><b>เลขที่ใบเบิก:</b> ${r.docNo ? lf(r.docNo, 80) : 'LTC-MAT-' + '.'.repeat(9) + '/' + '.'.repeat(10)}</div><div>${lfDate(r.date)}</div></div>
   <p style="margin:4px 0"><b>เรื่อง:</b> ขออนุมัติเบิกวัสดุอุปกรณ์ทางการแพทย์ตามแผนการดูแลรายบุคคล (Care Plan)</p>
@@ -2914,7 +2911,7 @@ function ltcDocMat(r, items = [r]) {
   <p style="margin:3px 0">ที่อยู่: ${addr}</p>
   <p style="margin:3px 0">เบอร์โทรศัพท์ติดต่อ: ${lf(e && e.phone ? e.phone : r.bPhone, 150)}</p>
   <p style="margin:8px 0 0"><b>ตารางรายการขอเบิกวัสดุอุปกรณ์ (รายบุคคล)</b></p>
-  <table class="dtb"><thead><tr><th style="width:34px">ลำดับ</th><th style="width:78px">รหัสพัสดุ / หมวด</th><th>รายการวัสดุอุปกรณ์ทางการแพทย์</th><th style="width:52px">จำนวนขอเบิก</th><th style="width:56px">หน่วยนับ</th><th style="width:120px">หมายเลขประจำตัวอุปกรณ์ / Serial No. (ถ้ามี)</th><th style="width:90px">หมายเหตุ</th></tr></thead><tbody>${rows}${exRows}</tbody></table>
+  <table class="dtb"><thead><tr><th style="width:34px">ลำดับ</th><th style="width:78px">รหัสพัสดุ / หมวด</th><th>รายการวัสดุอุปกรณ์ทางการแพทย์</th><th style="width:52px">จำนวนขอเบิก</th><th style="width:56px">หน่วยนับ</th><th style="width:120px">หมายเลขประจำตัวอุปกรณ์ / Serial No. (ถ้ามี)</th><th style="width:90px">หมายเหตุ</th></tr></thead><tbody>${rows}</tbody></table>
   <p class="ind">ข้าพเจ้าขอรับรองว่าการเบิกใช้วัสดุอุปกรณ์ดังกล่าวเป็นไปตามความจำเป็นจริงตามแผน Care Plan รายบุคคล เพื่อฟื้นฟูและสนับสนุนการดูแลผู้มีภาวะพึ่งพิง</p>
   <div class="sgs" style="grid-template-columns:1fr 1fr;margin-top:10px"><div></div>${lsig('ผู้ขอเบิก (Care Manager / Caregiver)', r.cg || r.bName)}</div>
   <div class="apv-t"><b>ความเห็นและการอนุมัติดำเนินการ</b></div>
@@ -2926,12 +2923,10 @@ function ltcDocMat(r, items = [r]) {
 function ltcDocEq(r, items = [r]) {
   const e = ltcElderOf(r), self = e && r.bName && r.bName === r.pName;
   const condCell = x => { if (!x) return `${cb(false)} ดี/ปกติ ${cb(false)} มีตำหนิ: ${'.'.repeat(10)}`; const c = String(x.cond || ''), bad = c && /ตำหนิ|ชำรุด|รอย|แตก|เสีย/.test(c), good = !bad; return `${cb(good)} ดี/ปกติ ${cb(bad)} มีตำหนิ: ${bad ? esc(c) : '.'.repeat(10)}`; };
-  const rows = LTC_EQ_STD.map(([n, cat, unit], i) => {
-    const h = items.filter(x => x.item === n), x = h[0], q = h.reduce((t, y) => t + (+y.qty || 1), 0);
-    const nm = n + (/Oxygen/.test(n) ? ' ขนาด ..... ลิตร' : '');
-    return `<tr><td class="c">${i + 1}</td><td class="c">ครุภัณฑ์0000<br>หมวด ${cat}</td><td>${esc(nm)}</td><td>${esc(h.map(y => y.code).filter(Boolean).join(', '))}</td><td class="c">${h.length ? q + ' ' : ''}${esc(unit)}</td><td>${condCell(x)}</td><td>${esc(h.map(y => [y.note, y.acc && 'ส่วนควบ: ' + y.acc].filter(Boolean).join(' ')).filter(Boolean).join(', '))}</td></tr>`;
+  const rows = items.map((x, i) => {
+    const sd = LTC_EQ_STD.find(t => t[0] === x.item), nm = x.item + (/Oxygen/.test(x.item) ? ' ขนาด ..... ลิตร' : '');
+    return `<tr><td class="c">${i + 1}</td><td class="c">${sd ? 'ครุภัณฑ์0000<br>หมวด ' + sd[1] : ''}</td><td>${esc(nm)}</td><td>${esc(x.code || '')}</td><td class="c">${+x.qty || 1}${sd ? ' ' + esc(sd[2]) : ''}</td><td>${condCell(x)}</td><td>${esc([x.note, x.acc && 'ส่วนควบ: ' + x.acc].filter(Boolean).join(' '))}</td></tr>`;
   }).join('');
-  const ex = ltcExtra(items, LTC_EQ_STD).map((x, i) => `<tr><td class="c">${LTC_EQ_STD.length + 1 + i}</td><td></td><td>${esc(x.item)}</td><td>${esc(x.code || '')}</td><td class="c">${+x.qty || 1}</td><td>${condCell(x)}</td><td>${esc([x.note, x.acc && 'ส่วนควบ: ' + x.acc].filter(Boolean).join(' '))}</td></tr>`).join('');
   return ltcFormHead('ส่วนที่ 2: สัญญายืมและใบยืมครุภัณฑ์ทางการแพทย์ (LTC) รายบุคคล') + `
   <div class="row2"><div><b>สัญญาเลขที่:</b> ${r.docNo ? lf(r.docNo, 80) : 'LTC-EQ-' + '.'.repeat(9) + '/' + '.'.repeat(10)}</div><div></div></div>
   <p style="margin:3px 0"><b>ทำที่:</b> โรงพยาบาลส่งเสริมสุขภาพตำบลบ้านนายอ สังกัด อบจ.สกลนคร</p>
@@ -2940,7 +2935,7 @@ function ltcDocEq(r, items = [r]) {
   <p class="ind" style="margin-top:0">ข้าพเจ้า (นาย/นาง/นางสาว) ${lf(r.bName, 200)} อายุ ${lf(self && e.birthdate ? String(age(e.birthdate)) : '', 40)} ปี เลขประจำตัวประชาชน: ${lf(self && e.cid ? cidFmt(e.cid) : '', 140)} ที่อยู่ปัจจุบัน: บ้านเลขที่ ${lf(self ? e.house : '', 50)} หมู่ที่ ${lf(self ? e.moo : '', 40)} หมู่บ้าน ${lf(self ? e.addr : '', 110)} ${esc(orgFull())} เบอร์โทรศัพท์: ${lf(r.bPhone, 120)} มีความสัมพันธ์เป็น ${lf(r.bRel || (self ? 'ตนเอง' : ''), 110)} ของผู้รับบริการชื่อ: ${lf(r.pName, 200)} เลขประจำตัวประชาชน: ${lf(e && e.cid ? cidFmt(e.cid) : '', 140)} ซึ่งต่อไปในสัญญานี้เรียกว่า “ผู้ยืม” อีกฝ่ายหนึ่ง</p>
   <p class="ind" style="margin-top:0">คู่สัญญาทั้งสองฝ่ายตกลงทำสัญญาการยืม-คืนครุภัณฑ์ทางการแพทย์ LTC เพื่อใช้ในการดูแลฟื้นฟูสมรรถภาพรายบุคคล ดังนี้:</p>
   <p style="margin:6px 0 0"><b>1. รายละเอียดครุภัณฑ์ทางการแพทย์ที่ขอยืม</b></p>
-  <table class="dtb"><thead><tr><th style="width:34px">ลำดับ</th><th style="width:78px">รหัสหมวด</th><th>รายการครุภัณฑ์ทางการแพทย์</th><th style="width:105px">หมายเลขครุภัณฑ์ อบจ. / Serial No.</th><th style="width:50px">จำนวน</th><th style="width:120px">สภาพ ณ วันส่งมอบ</th><th style="width:80px">หมายเหตุ</th></tr></thead><tbody>${rows}${ex}</tbody></table>
+  <table class="dtb"><thead><tr><th style="width:34px">ลำดับ</th><th style="width:78px">รหัสหมวด</th><th>รายการครุภัณฑ์ทางการแพทย์</th><th style="width:105px">หมายเลขครุภัณฑ์ อบจ. / Serial No.</th><th style="width:50px">จำนวน</th><th style="width:120px">สภาพ ณ วันส่งมอบ</th><th style="width:80px">หมายเหตุ</th></tr></thead><tbody>${rows}</tbody></table>
   <p style="margin:6px 0 0"><b>2. กำหนดระยะเวลาการยืม</b></p>
   <p class="ind" style="margin:2px 0">เริ่มตั้งแต่${lfDate(r.date)} ถึง${lfDate(r.due)} (คราวละไม่เกิน 6 เดือน หรือ 1 ปี) หากมีความจำเป็นต้องใช้ต่อ ให้ผู้ยืมยื่นคำร้องขอต่อสัญญาก่อนสิ้นสุดสัญญาไม่น้อยกว่า 15 วัน</p>
   <div class="cl"><b>3. ข้อตกลงและเงื่อนไขความรับผิดชอบ</b><ol>
