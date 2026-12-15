@@ -765,7 +765,7 @@ const APP_TITLE = 'ระบบบันทึกการเยี่ยมผ�
 const MONTHS_S = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
 const MONTHS_F = ['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
 const FY_ORDER = [9,10,11,0,1,2,3,4,5,6,7,8];
-const COLS = ['elders','cms','cgs','visits','materials','txns','diaperBatches','diaperTxns','diaperCfg','ltcMat','ltcEq','users'];
+const COLS = ['elders','cms','cgs','visits','materials','txns','diaperBatches','diaperTxns','diaperCfg','ltcMat','ltcEq','ltcStock','users'];
 const ROLES = { admin: 'ผู้ดูแลระบบ', staff: 'เจ้าหน้าที่ (บันทึก/แก้ไข)', cg: 'ผู้ดูแล CG (บันทึก/แก้ไข ลบไม่ได้)', viewer: 'ผู้ดูข้อมูล' };
 const VTYPES = { plan: 'เยี่ยมตามแผน', follow: 'เยี่ยมติดตาม', urgent: 'เยี่ยมเร่งด่วน' };
 const DISEASES = ['ความดันโลหิตสูง','เบาหวาน','หลอดเลือดสมอง (Stroke)','โรคหัวใจ','โรคไตเรื้อรัง','COPD/โรคปอด','สมองเสื่อม/อัลไซเมอร์','พาร์กินสัน','มะเร็ง','ข้อเสื่อม/กระดูกหัก','ซึมเศร้า'];
@@ -853,7 +853,7 @@ const BARTHEL = [
 
 /* ---------- state ---------- */
 let db = null;
-const S = { elders:{}, cms:{}, cgs:{}, visits:{}, materials:{}, txns:{}, diaperBatches:{}, diaperTxns:{}, diaperCfg:{}, ltcMat:{}, ltcEq:{}, users:{} };
+const S = { elders:{}, cms:{}, cgs:{}, visits:{}, materials:{}, txns:{}, diaperBatches:{}, diaperTxns:{}, diaperCfg:{}, ltcMat:{}, ltcEq:{}, ltcStock:{}, users:{} };
 const loaded = {};
 let ME = null, page = 'dash', pending = false, rt = null;
 let seededAdmin = false;
@@ -2431,8 +2431,9 @@ async function txnDel(id) { if (!await ask('ลบรายการนี้? (
 
 /* =====================================================================
    PAGE : วัสดุ/ครุภัณฑ์ LTC — ระบบทะเบียนคุมการเบิกและการยืม
-   แท็บ 1 วัสดุอุปกรณ์ LTC (ใบเบิก) · แท็บ 2 ครุภัณฑ์ทางการแพทย์ LTC (สัญญายืม) · แท็บ 3 พิมพ์เอกสาร/สำรองข้อมูล
-   เก็บข้อมูลที่ Firebase: ltcMat (วัสดุ) และ ltcEq (ครุภัณฑ์)
+   แท็บ 0 สต๊อกวัสดุและครุภัณฑ์ LTC (รับเข้า-จ่ายออก ตัดสต๊อกอัตโนมัติ) · แท็บ 1 วัสดุอุปกรณ์ LTC (ใบเบิก)
+   แท็บ 2 ครุภัณฑ์ทางการแพทย์ LTC (สัญญายืม) · แท็บ 3 พิมพ์เอกสาร/สำรองข้อมูล
+   เก็บข้อมูลที่ Firebase: ltcMat (วัสดุ) · ltcEq (ครุภัณฑ์) · ltcStock (ประวัติรับเข้า/จ่ายออกของสต๊อก)
    ===================================================================== */
 PAGES.mat = { title: 'วัสดุ/ครุภัณฑ์ LTC', render: pLtc };
 const LTC_MAT_ITEMS = ['ที่นอนลม (แบบลอน)', 'ที่นอนลม (แบบรังผึ้ง)', 'เครื่องวัดความดันโลหิต (ดิจิตอล)', 'เครื่องวัดระดับออกซิเจนปลายนิ้ว (Pulse Oximeter)', 'เครื่องวัดอุณหภูมิร่างกายดิจิตอล', 'ไม้เท้า 3 ขา', 'ไม้เท้า 4 ขา', 'วอล์กเกอร์ช่วยเดิน (Walker แบบพับได้)'];
@@ -2461,9 +2462,9 @@ function ltcQ(v) { LTC.q = v; const t = $('ltcTbl'); if (t) t.innerHTML = ltcTab
 function ltcPQ(v) { LTC.pq = v; const t = $('ltcPTbl'); if (t) t.innerHTML = ltcPTable(); }
 
 function pLtc() {
-  const T = [['mat', '📦 วัสดุอุปกรณ์ LTC'], ['eq', '🛏️ ครุภัณฑ์ทางการแพทย์ LTC'], ['print', '🖨️ พิมพ์เอกสาร / สำรองข้อมูล']];
+  const T = [['stock', '📊 สต๊อกวัสดุและครุภัณฑ์ LTC'], ['mat', '📦 วัสดุอุปกรณ์ LTC'], ['eq', '🛏️ ครุภัณฑ์ทางการแพทย์ LTC'], ['print', '🖨️ พิมพ์เอกสาร / สำรองข้อมูล']];
   const tabs = `<div class="tabs">${T.map(([k, l]) => `<button class="${LTC.tab === k ? 'on' : ''}" onclick="ltcTabGo('${k}')">${l}</button>`).join('')}</div>`;
-  return tabs + (LTC.tab === 'print' ? ltcPrintTab() : ltcTab(LTC.tab));
+  return tabs + (LTC.tab === 'print' ? ltcPrintTab() : LTC.tab === 'stock' ? stkTab() : ltcTab(LTC.tab));
 }
 function ltcKpi(label, v, color) { return `<div class="ltc-k" style="--c:${color}"><b>${v}</b><span>${label}</span></div>`; }
 function ltcTab(kind) {
@@ -2568,10 +2569,154 @@ async function ltcDel(kind, id) {
   try { await dbDel(LTCK[kind].col, id); toast('ลบแล้ว'); } catch (e) { toast('ลบไม่สำเร็จ: ' + e.message, 'err'); }
 }
 
+/* ---------- แท็บ 0 : สต๊อกวัสดุและครุภัณฑ์ LTC (รับเข้า–จ่ายออก ตัดสต๊อกอัตโนมัติ) ----------
+   เก็บเฉพาะ "ธุรกรรม" ที่ Firebase: ltcStock — ยอดรับสะสม / จ่ายสะสม / คงคลัง คำนวณใหม่จากประวัติทุกครั้ง (อัปเดตทุกเครื่องทันที)
+   แก้ไข/เพิ่มชื่อรายการในคลังได้ที่ STK_ITEMS  →  ['mat' = วัสดุ หรือ 'eq' = ครุภัณฑ์, 'ชื่อรายการ'] */
+const STK_ITEMS = [
+  ['mat', 'ที่นอนลม'], ['mat', 'เครื่องวัดอุณหภูมิ'], ['mat', 'เครื่องวัดปลายนิ้ว'], ['mat', 'เครื่องวัดความดัน'], ['mat', 'ไม้เท้า 3 ขา'],
+  ['eq', 'เตียงผู้ป่วยทั่วไป'], ['eq', 'เตียง 3 ไกร์'], ['eq', 'เครื่องผลิตออกซิเจน 5 ลิตร'], ['eq', 'รถเข็นผู้ป่วย'], ['eq', 'เครื่องดูดเสมหะ']
+];
+const STK_GRP = { mat: 'วัสดุ', eq: 'ครุภัณฑ์', other: 'อื่น ๆ' };
+const STK_KIND = { in: 'รับเข้าคลัง', out: 'จ่ายออกชำรุด' };
+const STK = { kind: 'in', item: '', qty: 1, note: '', date: '', q: '', f: '' };
+const stkTime = ts => { if (!ts) return ''; const d = new Date(ts); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') + ' น.'; };
+
+/* คำนวณคลังปัจจุบันจากประวัติทั้งหมด (รายการที่ไม่อยู่ใน STK_ITEMS แต่มีในประวัติ จะแสดงเป็นกลุ่ม "อื่น ๆ") */
+function stkCalc() {
+  const rows = STK_ITEMS.map(([g, n]) => ({ grp: g, name: n, recv: 0, out: 0, bal: 0 })), idx = {};
+  rows.forEach(r => { idx[r.name] = r; });
+  list(S.ltcStock).forEach(t => {
+    const nm = t.item || '(ไม่ระบุ)'; let r = idx[nm];
+    if (!r) { r = idx[nm] = { grp: 'other', name: nm, recv: 0, out: 0, bal: 0 }; rows.push(r); }
+    const q = +t.qty || 0;
+    if (t.kind === 'in') r.recv += q; else if (t.kind === 'out') r.out += q;
+  });
+  rows.forEach(r => { r.bal = r.recv - r.out; });
+  return rows;
+}
+
+function stkTab() {
+  const rows = stkCalc(), all = list(S.ltcStock);
+  const sum = k => rows.reduce((s, r) => s + r[k], 0), none = rows.filter(r => r.bal <= 0).length;
+  return `<div class="ltc-kpis">${ltcKpi('ยอดรับเข้าสะสมรวม', sum('recv'), '#1d6b57')}${ltcKpi('ยอดจ่ายออกสะสมรวม', sum('out'), '#cc4b3c')}${ltcKpi('ยอดคงคลังรวม', sum('bal'), '#2e9d5b')}${ltcKpi('รายการที่หมดสต๊อก', none, none ? '#e0a526' : '#66756f')}</div>
+  <div class="card"><div class="row sp" style="margin-bottom:12px"><h3 style="margin:0">คลังวัสดุและครุภัณฑ์ปัจจุบัน <small>Stock Master · คำนวณอัตโนมัติ</small></h3>
+    <button class="btn btn-o btn-s" onclick="stkCsvStock()">⬇ ส่งออกยอดคงคลัง (CSV)</button></div>
+    <div class="tw"><table><thead><tr><th style="width:44px">#</th><th>รายการ</th><th>กลุ่ม</th><th class="n">ยอดรับสะสม</th><th class="n">ยอดจ่ายสะสม</th><th class="n">ยอดคงคลังปัจจุบัน</th></tr></thead><tbody>
+    ${rows.map((r, i) => `<tr><td class="mu">${i + 1}</td><td><b>${esc(r.name)}</b></td><td><span class="badge ${r.grp === 'mat' ? 'b-p' : r.grp === 'eq' ? 'b-g2' : 'b-n'}">${STK_GRP[r.grp]}</span></td><td class="n">${r.recv}</td><td class="n">${r.out}</td><td class="n"><span class="badge ${r.bal > 0 ? 'b-g1' : 'b-g3'}" style="font-size:15px;min-width:44px;text-align:center">${r.bal}</span>${r.bal <= 0 ? ' <span class="mu sm">หมด</span>' : ''}</td></tr>`).join('')}
+    </tbody><tfoot><tr style="background:#f4f7f5;font-weight:600"><td style="border-top:2px solid var(--bd)"></td><td colspan="2" style="border-top:2px solid var(--bd)">รวมทั้งหมด</td><td class="n" style="border-top:2px solid var(--bd)">${sum('recv')}</td><td class="n" style="border-top:2px solid var(--bd)">${sum('out')}</td><td class="n" style="border-top:2px solid var(--bd)">${sum('bal')}</td></tr></tfoot></table></div></div>
+  ${stkForm(rows)}
+  <div class="card mt"><h3>ประวัติการทำรายการ <small>เรียงจากใหม่ไปเก่า · ทั้งหมด ${all.length} รายการ</small></h3>
+    <div class="toolbar"><input type="search" placeholder="🔍 ค้นหา รายการ / หมายเหตุ / ผู้บันทึก" value="${esc(STK.q)}" oninput="stkQ(this.value)" style="min-width:240px;flex:1">
+      <select onchange="stkF(this.value)" aria-label="กรองประเภท">${opts([['', 'ทุกประเภท'], ['in', 'รับเข้าคลัง'], ['out', 'จ่ายออกชำรุด']], STK.f)}</select>
+      <button class="btn btn-o" onclick="stkCsv()">⬇ ส่งออกประวัติ (CSV)</button></div>
+    <div id="stkLog">${stkLogTable()}</div></div>`;
+}
+
+/* ---------- ฟอร์มรับเข้า / จ่ายออก ---------- */
+function stkItemOpts(rows, sel) {
+  return '<option value="">- เลือกรายการ -</option>' + ['mat', 'eq', 'other'].map(g => {
+    const rs = rows.filter(r => r.grp === g); if (!rs.length) return '';
+    return `<optgroup label="${STK_GRP[g]}">${rs.map(r => `<option value="${esc(r.name)}" ${r.name === sel ? 'selected' : ''}>${esc(r.name)} (คงคลัง ${r.bal})</option>`).join('')}</optgroup>`;
+  }).join('');
+}
+function stkHintHtml(rows, item, qty, out) {
+  if (!item) return 'เลือกรายการเพื่อดูยอดคงคลังปัจจุบัน';
+  const r = rows.find(x => x.name === item), bal = r ? r.bal : 0;
+  if (!(qty > 0)) return `ยอดคงคลังปัจจุบันของ <b>${esc(item)}</b> = <b>${bal}</b>`;
+  const after = out ? bal - qty : bal + qty;
+  return `ยอดคงคลังปัจจุบันของ <b>${esc(item)}</b> = <b>${bal}</b> → หลัง${out ? 'จ่ายออก' : 'รับเข้า'}จะเหลือ <b style="color:${after < 0 ? '#cc4b3c' : '#1d6b57'}">${after}</b>${after < 0 ? ' (คงคลังไม่พอ)' : ''}`;
+}
+function stkHint() {
+  const el = $('stkHint'); if (!el) return;
+  el.innerHTML = stkHintHtml(stkCalc(), val('s_item'), numOrNull(val('s_qty')) || 0, val('s_kind') === 'out');
+}
+function stkForm(rows) {
+  if (!canEdit()) return '<div class="card mt"><h3>บันทึกรายการ รับเข้า / จ่ายออก</h3><div class="mu">บัญชีนี้มีสิทธิ์ดูข้อมูลอย่างเดียว — ไม่สามารถบันทึกรายการได้</div></div>';
+  const out = STK.kind === 'out';
+  return `<div class="card mt"><h3>บันทึกรายการ รับเข้า / จ่ายออก <small>ระบบตัดสต๊อกให้อัตโนมัติเมื่อกดบันทึก</small></h3>
+  <div class="grid g3">
+    ${field('ประเภทรายการ', `<select id="s_kind" onchange="stkKind(this.value)">${opts([['in', 'รับเข้าคลัง'], ['out', 'จ่ายออกชำรุด']], STK.kind)}</select>`, '', true)}
+    ${field('รายการวัสดุ / ครุภัณฑ์', `<select id="s_item" onchange="STK.item=this.value;stkHint()">${stkItemOpts(rows, STK.item)}</select>`, '', true)}
+    ${field('จำนวน', inp('s_qty', STK.qty, 'number', 'min="1" step="1" inputmode="numeric" oninput="STK.qty=this.value;stkHint()"'), '', true)}
+    ${field('วันที่ทำรายการ', inp('s_date', STK.date || today(), 'date', `max="${today()}" onchange="STK.date=this.value"`))}
+    <label class="f span2"><span id="stkNoteL">${out ? 'สาเหตุที่จ่ายออก / หมายเหตุ <i>*</i>' : 'หมายเหตุ / แหล่งที่มา'}</span><input id="s_note" type="text" maxlength="200" value="${esc(STK.note)}" placeholder="${out ? 'เช่น ชำรุดใช้งานไม่ได้ ซ่อมไม่คุ้มค่า' : 'เช่น รับจาก สสจ. / บริจาค / จัดซื้อ'}" oninput="STK.note=this.value"></label>
+  </div>
+  <div class="infobox" id="stkHint">${stkHintHtml(rows, STK.item, +STK.qty || 0, out)}</div>
+  <div class="row mt2"><button class="btn ${out ? 'btn-d' : ''}" id="stkBtn" onclick="stkSave()">${out ? '💾 บันทึกจ่ายออก' : '💾 บันทึกรับเข้า'}</button></div></div>`;
+}
+function stkKind(v) {
+  STK.kind = v; const out = v === 'out';
+  const l = $('stkNoteL'); if (l) l.innerHTML = out ? 'สาเหตุที่จ่ายออก / หมายเหตุ <i>*</i>' : 'หมายเหตุ / แหล่งที่มา';
+  const n = $('s_note'); if (n) n.placeholder = out ? 'เช่น ชำรุดใช้งานไม่ได้ ซ่อมไม่คุ้มค่า' : 'เช่น รับจาก สสจ. / บริจาค / จัดซื้อ';
+  const b = $('stkBtn'); if (b) { b.className = 'btn' + (out ? ' btn-d' : ''); b.textContent = out ? '💾 บันทึกจ่ายออก' : '💾 บันทึกรับเข้า'; }
+  stkHint();
+}
+async function stkSave() {
+  if (!canEdit()) return;
+  const kind = val('s_kind'), item = val('s_item'), qty = numOrNull(val('s_qty')), date = val('s_date') || today(), note = val('s_note');
+  if (!STK_KIND[kind]) return toast('กรุณาเลือกประเภทรายการ', 'err');
+  if (!item) return toast('กรุณาเลือกรายการวัสดุ/ครุภัณฑ์', 'err');
+  if (qty === null || !Number.isInteger(qty) || qty < 1) return toast('จำนวนต้องเป็นเลขจำนวนเต็มตั้งแต่ 1 ขึ้นไป', 'err');
+  if (kind === 'out' && !note) return toast('กรุณาระบุสาเหตุที่จ่ายออก (ชำรุด)', 'err');
+  const row = stkCalc().find(r => r.name === item), grp = row ? row.grp : 'other';
+  if (kind === 'out' && qty > (row ? row.bal : 0)) return toast('คงคลังไม่พอ — "' + item + '" เหลือ ' + (row ? row.bal : 0), 'err');
+  const btn = $('stkBtn'); if (btn) btn.disabled = true;
+  try {
+    await dbSave('ltcStock', null, { date, kind, item, grp, qty, note, by: ME.name || ME.username });
+    toast((kind === 'in' ? 'บันทึกรับเข้าแล้ว' : 'บันทึกจ่ายออกแล้ว') + ' — ' + item + ' × ' + qty);
+    STK.item = ''; STK.qty = 1; STK.note = ''; STK.date = ''; renderPage();
+  } catch (e) { toast('บันทึกไม่สำเร็จ: ' + e.message, 'err'); const b2 = $('stkBtn'); if (b2) b2.disabled = false; }
+}
+
+/* ---------- ตารางประวัติ ---------- */
+function stkLogTable() {
+  const q = (STK.q || '').trim().toLowerCase(), all = list(S.ltcStock);
+  const rows = all.filter(t => (!STK.f || t.kind === STK.f) && (!q || [t.item, t.note, t.by, t.createdBy, STK_KIND[t.kind]].some(x => String(x || '').toLowerCase().includes(q)))).sort(ltcSort);
+  if (!rows.length) return `<div class="empty">${all.length ? 'ไม่พบรายการที่ตรงกับเงื่อนไข' : 'ยังไม่มีประวัติ — บันทึกรายการแรกได้จากแบบฟอร์มด้านบน'}</div>`;
+  const shown = rows.slice(0, 300);
+  return `<div class="tw"><table><thead><tr><th>วันที่</th><th>ประเภท</th><th>รายการ</th><th class="n">จำนวน</th><th>หมายเหตุ / สาเหตุ</th><th>ผู้บันทึก</th><th></th></tr></thead><tbody>${shown.map(t => `<tr>
+    <td style="white-space:nowrap">${thDate(t.date)}<div class="mu sm">${stkTime(t.createdAt)}</div></td>
+    <td><span class="badge ${t.kind === 'in' ? 'b-g1' : 'b-g3'}">${esc(STK_KIND[t.kind] || t.kind || '-')}</span></td>
+    <td><b>${esc(t.item || '-')}</b><div class="mu sm">${esc(STK_GRP[t.grp] || '')}</div></td>
+    <td class="n"><b style="color:${t.kind === 'in' ? '#1d7040' : '#a3362a'}">${t.kind === 'in' ? '+' : '−'}${+t.qty || 0}</b></td>
+    <td>${esc(t.note || '') || '<span class="mu">-</span>'}</td>
+    <td>${esc(t.by || t.createdBy || '-')}</td>
+    <td class="n">${ltcCanDel() ? `<button class="btn btn-o btn-s" onclick="stkDel('${t.id}')" title="ลบรายการ" aria-label="ลบรายการ">🗑</button>` : ''}</td></tr>`).join('')}</tbody></table></div>
+  <div class="mu sm mt2">แสดง ${shown.length} จาก ${rows.length} รายการ${rows.length > shown.length ? ' (ดูทั้งหมดได้จากการส่งออก CSV)' : ''}</div>`;
+}
+function stkQ(v) { STK.q = v; const t = $('stkLog'); if (t) t.innerHTML = stkLogTable(); }
+function stkF(v) { STK.f = v; const t = $('stkLog'); if (t) t.innerHTML = stkLogTable(); }
+async function stkDel(id) {
+  if (!ltcCanDel()) return; const t = S.ltcStock[id]; if (!t) return;
+  if (t.kind === 'in') {
+    const r = stkCalc().find(x => x.name === (t.item || '(ไม่ระบุ)'));
+    if (r && r.bal - (+t.qty || 0) < 0) return toast('ลบไม่ได้: ยอดคงคลังของ "' + t.item + '" จะติดลบ (มีการจ่ายออกจากรายการรับเข้านี้ไปแล้ว)', 'err');
+  }
+  if (!await ask('ลบรายการ' + (STK_KIND[t.kind] || '') + ' "' + t.item + '" × ' + (+t.qty || 0) + ' ? ยอดสต๊อกจะถูกคำนวณใหม่อัตโนมัติ', 'ลบ')) return;
+  try { await dbDel('ltcStock', id); toast('ลบแล้ว'); } catch (e) { toast('ลบไม่สำเร็จ: ' + e.message, 'err'); }
+}
+
+/* ---------- ส่งออก CSV (เปิดใน Excel ได้ — ใส่ BOM เพื่อให้ภาษาไทยไม่เพี้ยน) ---------- */
+function stkCsvCell(c) { let s = String(c ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; }
+function stkDownload(name, rows) {
+  const csv = '\ufeff' + rows.map(r => r.map(stkCsvCell).join(',')).join('\r\n');
+  downloadBlob(name, new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+}
+function stkCsv() {
+  const all = list(S.ltcStock).sort(ltcSort);
+  if (!all.length) return toast('ยังไม่มีประวัติให้ส่งออก', 'err');
+  stkDownload('ltc-stock-history-' + today() + '.csv', [['ลำดับ', 'วันที่ทำรายการ', 'เวลาบันทึก', 'ประเภท', 'กลุ่ม', 'รายการ', 'จำนวน', 'หมายเหตุ/สาเหตุ', 'ผู้บันทึก'],
+    ...all.map((t, i) => [i + 1, thDate(t.date), stkTime(t.createdAt), STK_KIND[t.kind] || t.kind || '', STK_GRP[t.grp] || '', t.item || '', +t.qty || 0, t.note || '', t.by || t.createdBy || ''])]);
+}
+function stkCsvStock() {
+  stkDownload('ltc-stock-balance-' + today() + '.csv', [['ลำดับ', 'รายการ', 'กลุ่ม', 'ยอดรับสะสม', 'ยอดจ่ายสะสม', 'ยอดคงคลังปัจจุบัน'],
+    ...stkCalc().map((r, i) => [i + 1, r.name, STK_GRP[r.grp], r.recv, r.out, r.bal])]);
+}
+
 /* ---------- แท็บ 3 : พิมพ์เอกสาร + สำรอง/นำเข้า JSON ---------- */
 function ltcAll() { return [...list(S.ltcMat).map(r => ({ ...r, kind: 'mat' })), ...list(S.ltcEq).map(r => ({ ...r, kind: 'eq' }))].sort(ltcSort); }
 function ltcPrintTab() {
-  return `<div class="card" style="margin-bottom:14px"><div class="row sp"><div><b>สำรอง / นำเข้าข้อมูล (JSON)</b><div class="mu sm">ส่งออกทะเบียนวัสดุและครุภัณฑ์ทั้งหมดเป็นไฟล์ JSON เพื่อสำรอง หรือนำเข้ามารวม (รายการที่มี id ซ้ำจะถูกเขียนทับ)</div></div>
+  return `<div class="card" style="margin-bottom:14px"><div class="row sp"><div><b>สำรอง / นำเข้าข้อมูล (JSON)</b><div class="mu sm">ส่งออกทะเบียนวัสดุ ครุภัณฑ์ และประวัติสต๊อกทั้งหมดเป็นไฟล์ JSON เพื่อสำรอง หรือนำเข้ามารวม (รายการที่มี id ซ้ำจะถูกเขียนทับ)</div></div>
     <div class="row" style="gap:8px"><button class="btn btn-o" onclick="ltcExport()">⬇ ส่งออก JSON</button>${ltcCanDel() ? `<button class="btn btn-o" onclick="$('ltcImp').click()">⬆ นำเข้า JSON</button><input type="file" id="ltcImp" accept=".json,application/json" class="hide" onchange="ltcImport(this)">` : ''}</div></div></div>
   <div class="toolbar"><input type="search" placeholder="🔍 ค้นหาเอกสาร (ชื่อผู้ป่วย / รายการ / ผู้ยืม / เลขที่)" value="${esc(LTC.pq)}" oninput="ltcPQ(this.value)" style="min-width:280px;flex:1"></div>
   <div id="ltcPTbl">${ltcPTable()}</div>`;
@@ -2583,7 +2728,7 @@ function ltcPTable() {
   return `<div class="tw"><table><thead><tr><th>เลขที่ / วันที่</th><th>ประเภทเอกสาร</th><th>รายการ</th><th>ผู้มีภาวะพึ่งพิง</th><th>ผู้เบิก/ยืม</th><th>สถานะ</th><th></th></tr></thead><tbody>${rows.slice(0, 400).map(r => `<tr><td><b>${esc(r.docNo || '-')}</b><div class="mu sm">${thDate(r.date)}</div></td><td>${r.kind === 'mat' ? 'ใบเบิกวัสดุอุปกรณ์ LTC' : 'สัญญายืมครุภัณฑ์ LTC'}</td><td>${esc(r.item)}</td><td>${esc(r.pName || '-')}</td><td>${esc(r.bName || '-')}</td><td>${ltcBadge(r)}</td><td class="n">${ltcActs(r.kind, r, true)}</td></tr>`).join('')}</tbody></table></div>`;
 }
 function ltcExport() {
-  const data = { app: 'ltc-register', version: 1, exportedAt: new Date().toISOString(), ltcMat: S.ltcMat || {}, ltcEq: S.ltcEq || {} };
+  const data = { app: 'ltc-register', version: 1, exportedAt: new Date().toISOString(), ltcMat: S.ltcMat || {}, ltcEq: S.ltcEq || {}, ltcStock: S.ltcStock || {} };
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
   a.download = 'ltc-register-' + today() + '.json'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
@@ -2592,9 +2737,9 @@ function ltcImport(inputEl) {
   const fr = new FileReader();
   fr.onload = async () => {
     let j; try { j = JSON.parse(fr.result); } catch (e) { return toast('ไฟล์ไม่ใช่ JSON ที่ถูกต้อง', 'err'); }
-    if (!j || j.app !== 'ltc-register' || (!j.ltcMat && !j.ltcEq)) return toast('ไฟล์นี้ไม่ใช่ข้อมูลสำรองของทะเบียน LTC', 'err');
+    if (!j || j.app !== 'ltc-register' || (!j.ltcMat && !j.ltcEq && !j.ltcStock)) return toast('ไฟล์นี้ไม่ใช่ข้อมูลสำรองของทะเบียน LTC', 'err');
     const upd = {}; let n = 0;
-    [['ltcMat', j.ltcMat], ['ltcEq', j.ltcEq]].forEach(([col, obj]) => Object.entries(obj || {}).forEach(([id, rec]) => { if (/^[\w-]+$/.test(id) && rec && typeof rec === 'object') { upd[col + '/' + id] = rec; n++; } }));
+    [['ltcMat', j.ltcMat], ['ltcEq', j.ltcEq], ['ltcStock', j.ltcStock]].forEach(([col, obj]) => Object.entries(obj || {}).forEach(([id, rec]) => { if (/^[\w-]+$/.test(id) && rec && typeof rec === 'object') { upd[col + '/' + id] = rec; n++; } }));
     if (!n) return toast('ไม่พบรายการในไฟล์', 'err');
     if (!await ask('นำเข้า ' + n + ' รายการ? (รายการที่ id ซ้ำจะถูกเขียนทับ)', 'นำเข้า', false)) return;
     try { await db.ref().update(upd); toast('นำเข้าแล้ว ' + n + ' รายการ'); } catch (e) { toast('นำเข้าไม่สำเร็จ: ' + e.message, 'err'); }
